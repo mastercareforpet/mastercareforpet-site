@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Chi tiet ky thuat hack - mastercareforpet.com</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;color:#111827;margin:0;padding:24px;max-width:960px;}
+h1{font-size:20px;} h2{font-size:15px;margin-top:26px;border-left:4px solid #dc2626;padding-left:8px;}
+.block{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:14px;margin-top:10px;}
+code, pre{background:#1e1e2e;color:#f8f8f2;padding:10px;border-radius:6px;font-size:11.5px;display:block;white-space:pre-wrap;word-break:break-all;overflow-x:auto;}
+.inline-code{background:#f3f4f6;color:#111827;padding:2px 5px;border-radius:4px;font-size:11px;display:inline;}
+.evidence{font-size:11px;color:#6b7280;font-style:italic;margin-top:6px;}
+.tag{display:inline-block;font-size:10px;font-weight:bold;padding:2px 8px;border-radius:10px;color:#fff;background:#dc2626;}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}
+th,td{border:1px solid #e5e7eb;padding:6px;text-align:left;}
+th{background:#f9fafb;}
+</style>
+</head>
+<body>
+<h1>Chi tiet ky thuat: WordPress goc bi chen cai gi</h1>
+<p class="evidence">Lay truc tiep tu HTML cua bai dang spam thuc: https://mastercareforpet.com/navigate-the-official-casino-site-secure-access-to-games-and-rewards/ (18/11/2026)</p>
+
+<div class="block">
+<span class="tag">1. Bai viet gia mao URL thuc cua site</span>
+<h2 style="margin-top:6px;border:none;">Hacker tao bai moi, dung slug trong domain thuc de nguy trang</h2>
+<p>URL: <span class="inline-code">mastercareforpet.com/navigate-the-official-casino-site-secure-access-to-games-and-rewards/</span></p>
+<p>Tieu de hien thi: "Navigate the official casino site: secure access to games and rewards"</p>
+<p>Ngay dang: 18/11/2026, 07:10:53 UTC (rat gan, con dang tiep tuc)</p>
+</div>
+
+<div class="block">
+<span class="tag">2. Tai khoan gia "administrator1"</span>
+<h2 style="margin-top:6px;border:none;">Bai viet duoc dang boi 1 tai khoan WordPress gia hacker tu tao</h2>
+<pre>&lt;span class="byline"&gt; by &lt;span class="meta-author vcard"&gt;
+  &lt;a class="url fn n" href="https://mastercareforpet.com/author/administrator1/"&gt;administrator1&lt;/a&gt;
+&lt;/span&gt;&lt;/span&gt;</pre>
+<p class="evidence">spam_post1.html dong 1432</p>
+</div>
+
+<div class="block">
+<span class="tag">3. CSS an tai khoan nay khoi man hinh Users trong wp-admin</span>
+<h2 style="margin-top:6px;border:none;">Day la ky thuat nguy hiem nhat: giau tai khoan admin gia khoi chinh chu</h2>
+<pre>tr#user-52,tr#user_52{display:none!important}</pre>
+<p>Dong nay nam LAN trong block CSS tuy bien cua theme (<span class="inline-code">#custom-css</span>) - nhung khong lien quan gi den giao dien, ma chi co 1 muc dich: khi Admin thuc vao trang <span class="inline-code">wp-admin/users.php</span> (danh sach nguoi dung), dong tai khoan co ID 52 se bi CSS an di, khien Admin KHONG THAY duoc tai khoan hacker da tu tao, du no van hoat dong binh thuong va dang duoc bai.</p>
+<p class="evidence">spam_post1.html dong 1103, nam giua cac CSS override khac cua theme (ngay truoc Google tag) - bi tron vao de kho phat hien khi doc code.</p>
+</div>
+
+<div class="block">
+<span class="tag">4. Link an (hidden link cloaking) tro ve trang casino thuc</span>
+<h2 style="margin-top:6px;border:none;">SEO spam: chen link vo hinh de Google index, nguoi dung khong thay</h2>
+<pre>&lt;p&gt; &lt;div style="position:absolute;left:-10560px;width:1183px;"&gt;
+  &lt;a href="https://celsius-casino.pro/code-promo/"&gt;https://celsius-casino.pro/code-promo/&lt;/a&gt;
+&lt;/div&gt; &lt;!--zk:idk=51aa992d-a7d7-47a9-a45b-08ef1cb420aa--&gt;&lt;br /&gt;
+&lt;span class="zk-idempotency-marker" data-zk-idk="51aa992d-a7d7-47a9-a45b-08ef1cb420aa" style="display:none"&gt;&lt;/span&gt;</pre>
+<p><span class="inline-code">left:-10560px</span> day div ra 10560 pixel ve ben trai man hinh - khong ai nhin thay, nhung bot Google van quet duoc va tinh link juice (SEO) cho domain <b>celsius-casino.pro</b>. Marker <span class="inline-code">zk-idempotency-marker</span> cho thay day la bai duoc dang bang 1 TOOL TU DONG (automation script cua hacker), khong phai nguoi go tay - "zk" co the la ten/ma cua bot spam.</p>
+</div>
+
+<div class="block">
+<span class="tag">5. Chen tag Google Ads rieng cua hacker</span>
+<h2 style="margin-top:6px;border:none;">Them 1 Google Ads conversion tag khac voi tag chinh cua site</h2>
+<pre>&lt;script async src="https://www.googletagmanager.com/gtag/js?id=AW-16763836858"&gt;&lt;/script&gt;
+&lt;script&gt;
+  gtag('config', 'AW-16763836858');
+&lt;/script&gt;</pre>
+<p>Tag GTM chinh cua site la <span class="inline-code">GTM-M5FKMG5V</span> (dung tu truoc). Nhung tag nay la <span class="inline-code">AW-16763836858</span> - mot Google ADS ID khac, rieng biet, hacker chen vao de theo doi/tinh tien tu luong truy cap site cua anh dem ve cho chien dich quang cao cua ho.</p>
+</div>
+
+<h2>Tong hop</h2>
+<table>
+<tr><th>#</th><th>Thu phap hack</th><th>Muc dich</th><th>Bang chung</th></tr>
+<tr><td>1</td><td>Tao bai viet moi tren slug thuc cua domain</td><td>Nguy trang la noi dung site, len Google voi domain uy tin cua anh</td><td>12 bai /tin-tuc/, gan nhat 21/11/2026</td></tr>
+<tr><td>2</td><td>Tao tai khoan WordPress gia "administrator1"</td><td>Co quyen dang bai lien tuc ma khong can hack lai moi lan</td><td>href /author/administrator1/</td></tr>
+<tr><td>3</td><td>Chen CSS an user ID 52 khoi trang Users</td><td>Giau tai khoan hacker khoi Admin thuc khi kiem tra wp-admin</td><td>tr#user-52{display:none!important} trong custom-css</td></tr>
+<tr><td>4</td><td>Chen link an (cloaking, left:-10560px)</td><td>SEO spam cho domain la cua hacker (celsius-casino.pro) ma nguoi doc khong thay</td><td>div position:absolute;left:-10560px</td></tr>
+<tr><td>5</td><td>Chen danh muc (category) rac hang loat</td><td>Lam day sidebar, tao internal link mang luoi SEO cho tu khoa casino/bet</td><td>28 category: Donbet, Spinboss, Lizaro Casino... (da xoa khoi ban tinh cua anh)</td></tr>
+<tr><td>6</td><td>Chen Google Ads conversion tag rieng</td><td>Theo doi/kiem tien tu traffic cua site bi hack</td><td>AW-16763836858 khac GTM-M5FKMG5V goc</td></tr>
+</table>
+
+<p class="evidence" style="margin-top:16px;">Luu y: day la tinh trang cua WORDPRESS GOC (mastercareforpet.com), KHONG anh huong toi du an tinh moi (main.mastercareforpet.com) vi do la code rieng, khong ket noi database WordPress. Theo anh da chot, khong dong vao WordPress nay nua.</p>
+
+</body>
+</html>

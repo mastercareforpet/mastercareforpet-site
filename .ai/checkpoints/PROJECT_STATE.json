@@ -1,0 +1,52 @@
+{
+  "project": "mastercareforpet-site",
+  "description": "MasterCare For Pet — static multipage site (WordPress/Flatsome export) + Cloudflare Worker CMS (D1-backed) serving main.mastercareforpet.com",
+  "git_commit": "cb372b3619aaa77ad0f7753f222536d9b8d12aae",
+  "git_commit_short": "cb372b3",
+  "codegraph": {
+    "files": "21",
+    "nodes": "281",
+    "edges": "4.035",
+    "raw_available": true
+  },
+  "architecture_layers": [
+    {
+      "layer": "static-site",
+      "desc": "29 root *.html pages + posts/*.html (25 articles). Each file is a fully self-contained WordPress/Flatsome export (own <head>/<header>/<style>, no shared template/include)."
+    },
+    {
+      "layer": "header-fix-override",
+      "desc": "assets/css/header-fix.css linked into all 43 html files (root+posts) to fix invisible mobile hamburger icon and 768-1024px nav overlap, without touching original theme CSS."
+    },
+    {
+      "layer": "cms-worker",
+      "desc": "cms/src/index.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users (admin CRUD),/api/posts (CRUD with admin/staff permission split),/bai-viet/:slug (dynamic render from D1), fallback to static ASSETS binding (whole repo minus .assetsignore)."
+    },
+    {
+      "layer": "d1-database",
+      "desc": "D1 database mastercareforpet-cms: tables users (sha256 password hash, role admin/staff), posts, sessions."
+    }
+  ],
+  "guided_tour": [
+    "1. cms/wrangler.toml — deploy target name MUST stay 'mastercareforpet-site' (existing worker bound to main.mastercareforpet.com custom domain). Deploy: cd cms && source ../.env.cf && npx wrangler deploy",
+    "2. cms/src/index.js — all CMS logic: auth, posts CRUD, permission checks (admin can delete any post, staff only own).",
+    "3. assets/css/header-fix.css — responsive header fixes, linked via <link id='header-fix-css'> right after flatsome-style-css in every html file.",
+    "4. cms/patch_*.py — one-off migration scripts used to bulk-edit all html files (header fix injection, WooCommerce text removal, spam category removal). Re-run pattern: read targets via pathlib glob on root *.html + posts/*.html.",
+    "5. .ai/sketches/*.html — Archify/brainstorm mockups and investigation reports (REA comparison, hack technical detail). Not served; reference only."
+  ],
+  "codegraph_commands": [
+    "codegraph callers <symbol>",
+    "codegraph callees <symbol>",
+    "codegraph impact <symbol>",
+    "codegraph status ."
+  ],
+  "security_notes": [
+    "mastercareforpet.com (original WordPress, NOT this repo) is actively compromised: spam SEO casino posts dated up to 2026-11-21, fake admin account 'administrator1' hidden via CSS 'tr#user-52{display:none!important}', hidden-link cloaking to celsius-casino.pro, rogue Google Ads tag AW-16763836858. User decided NOT to touch that WordPress install; this repo/Worker is fully independent (no DB link to WordPress).",
+    ".env.cf holds real Cloudflare account id + API token — gitignored, never print/commit."
+  ],
+  "do_not_read_bulk": [
+    "posts/*.html (25 files, ~2000 lines each, inline CSS/JS from WP export)",
+    "*.html at repo root (29 files, same reason)",
+    ".env.cf"
+  ]
+}

@@ -1,2 +1,5 @@
 .env.cf
 cms/.wrangler/
+.codegraph/
+__pycache__/
+.pytest_cache/

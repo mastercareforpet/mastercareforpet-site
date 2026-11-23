@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>MasterCare For Pet - Project Map</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;color:#111827;margin:0;padding:24px;max-width:1000px;}
+h1{font-size:20px;} h2{font-size:14px;margin-top:22px;}
+.filters button{border:1px solid #d1d5db;background:#fff;padding:5px 12px;border-radius:14px;font-size:12px;margin-right:6px;cursor:pointer;}
+.filters button.active{background:#111827;color:#fff;border-color:#111827;}
+.task{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:10px 14px;margin-top:8px;display:flex;gap:10px;align-items:flex-start;font-size:13px;}
+.task.done{opacity:0.6;}
+.task input{margin-top:3px;}
+.cat-badge{font-size:10px;padding:2px 7px;border-radius:10px;background:#e5e7eb;color:#374151;white-space:nowrap;}
+.note{font-size:11px;color:#6b7280;margin-top:2px;}
+pre{background:#1e1e2e;color:#f8f8f2;padding:10px;border-radius:6px;font-size:11px;overflow-x:auto;}
+button.export{margin-top:16px;border:1px solid #111827;background:#111827;color:#fff;padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;}
+</style>
+</head>
+<body>
+<h1>MasterCare For Pet — Project Map</h1>
+<p class="note">Version: <span id="version-label"></span></p>
+
+<div class="filters" id="filters"></div>
+<div id="task-list"></div>
+<button class="export" onclick="exportMarkdown()">Export sang Markdown</button>
+
+<h2>Cau truc repo (tom tat)</h2>
+<pre>mastercareforpet-site/
+  AGENTS.md, CLAUDE.md          -- cong chi duong AI
+  .ai/STATE.md                   -- hot-state
+  .ai/checkpoints/PROJECT_STATE.json
+  .ai/sketches/*.html            -- mockup/bao cao brainstorm, REA
+  assets/css/header-fix.css      -- fix responsive header (khong sua theme goc)
+  *.html (29 trang root)         -- WordPress/Flatsome export, moi file tu chua head/header rieng
+  posts/*.html (25 bai)          -- bai viet, cung kieu tu chua
+  cms/src/index.js               -- Cloudflare Worker: auth + posts CRUD + render dong
+  cms/wrangler.toml              -- deploy target "mastercareforpet-site" (worker da ton tai, KHONG doi ten)
+  cms/schema.sql                 -- D1 schema: users/posts/sessions
+  cms/patch_*.py                 -- script migrate hang loat html (header-fix, xoa text loi, xoa spam category)
+  scripts/generate_checkpoint.py -- cap nhat PROJECT_STATE.json
+  tests/test_checkpoint_integrity.py
+</pre>
+
+<script>
+const ROADMAP_VERSION = "v1.0-2026-11-23-trio-checkpoint";
+const DEFAULT_TASKS = [
+  { id: "t1", cat: "SECURITY", title: "Phat hien + dọn 840 dong category spam hack (casino/gambling) khoi 30 file", done: true, note: "commit cb372b3" },
+  { id: "t2", cat: "UI", title: "Fix icon hamburger mobile vo hinh + menu rot dong 768-1024px", done: true, note: "commit 09befc0, assets/css/header-fix.css" },
+  { id: "t3", cat: "UI", title: "Xoa text loi 'WooCommerce not Found' lo trong sidebar mobile", done: true, note: "commit 0a24601" },
+  { id: "t4", cat: "CMS", title: "Deploy CMS (login/posts CRUD/phan quyen admin-staff) vao main.mastercareforpet.com", done: true, note: "commit e73da8c, 5426d5a" },
+  { id: "t5", cat: "SETUP", title: "Setup Trio checkpoint (CodeGraph + AGENTS.md + STATE.md + PROJECT_STATE.json)", done: true, note: "phien hien tai" },
+  { id: "t6", cat: "CMS", title: "Doi password admin tam (***REDACTED_OLD_TEMP_PASSWORD***) + them nut doi password trong UI", done: false },
+  { id: "t7", cat: "CMS", title: "Upload anh qua Cloudflare R2 thay vi URL tinh", done: false },
+  { id: "t8", cat: "UI", title: "Quyet dinh co can route /shop/ rieng (WordPress goc dang 301 loi)", done: false },
+  { id: "t9", cat: "SECURITY", title: "(Tuy chon, user da tu choi) Don WordPress goc bi hack - can Plesk/hosting access", done: false, note: "user chot khong lam, chi ghi nhan" },
+];
+
+function loadTasks() {
+  const savedVersion = localStorage.getItem('mc_map_version');
+  if (savedVersion !== ROADMAP_VERSION) {
+    localStorage.setItem('mc_map_tasks', JSON.stringify(DEFAULT_TASKS));
+    localStorage.setItem('mc_map_version', ROADMAP_VERSION);
+    return DEFAULT_TASKS;
+  }
+  try {
+    return JSON.parse(localStorage.getItem('mc_map_tasks')) || DEFAULT_TASKS;
+  } catch (e) { return DEFAULT_TASKS; }
+}
+
+let tasks = loadTasks();
+let activeFilter = null;
+
+function saveTasks() {
+  localStorage.setItem('mc_map_tasks', JSON.stringify(tasks));
+}
+
+function render() {
+  document.getElementById('version-label').textContent = ROADMAP_VERSION;
+  const cats = [...new Set(tasks.map(t => t.cat))];
+  const filterBox = document.getElementById('filters');
+  filterBox.innerHTML = '<button data-cat="ALL" class="' + (activeFilter===null?'active':'') + '">Tat ca</button>' +
+    cats.map(c => `<button data-cat="${c}" class="${activeFilter===c?'active':''}">${c}</button>`).join('');
+  filterBox.querySelectorAll('button').forEach(b => {
+    b.onclick = () => { activeFilter = b.dataset.cat === 'ALL' ? null : b.dataset.cat; render(); };
+  });
+
+  const list = document.getElementById('task-list');
+  const visible = activeFilter ? tasks.filter(t => t.cat === activeFilter) : tasks;
+  list.innerHTML = visible.map(t => `
+    <div class="task ${t.done?'done':''}">
+      <input type="checkbox" ${t.done?'checked':''} onchange="toggleTask('${t.id}')">
+      <div>
+        <span class="cat-badge">${t.cat}</span> ${t.title}
+        ${t.note ? `<div class="note">${t.note}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function toggleTask(id) {
+  const t = tasks.find(x => x.id === id);
+  if (t) { t.done = !t.done; saveTasks(); render(); }
+}
+
+function exportMarkdown() {
+  let md = `# MasterCare For Pet — Project Map (${ROADMAP_VERSION})\n\n`;
+  const cats = [...new Set(tasks.map(t => t.cat))];
+  cats.forEach(c => {
+    md += `## ${c}\n`;
+    tasks.filter(t => t.cat === c).forEach(t => {
+      md += `- [${t.done ? 'x' : ' '}] ${t.title}${t.note ? ' — ' + t.note : ''}\n`;
+    });
+    md += '\n';
+  });
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'PROJECT_MAP.md';
+  a.click();
+}
+
+render();
+</script>
+</body>
+</html>

@@ -3,3 +3,9 @@
 .env.cf
 cms/**
 .ai/**
+.codegraph/**
+scripts/**
+tests/**
+AGENTS.md
+CLAUDE.md
+CAP_NHAT_CHECKPOINT.bat
