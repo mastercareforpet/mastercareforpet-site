@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Bao cao loi + De xuat sua - MasterCare Menu</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;color:#111827;margin:0;padding:24px;}
+h1{font-size:20px;} h2{font-size:15px;margin-top:28px;}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:10px;}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;}
+.bad{border-color:#fca5a5;background:#fef2f2;}
+.good{border-color:#86efac;background:#f0fdf4;}
+.tag{display:inline-block;font-size:11px;font-weight:bold;padding:2px 8px;border-radius:10px;margin-bottom:8px;}
+.tag-bad{background:#dc2626;color:#fff;}
+.tag-good{background:#16a34a;color:#fff;}
+.mockheader{border:1px solid #d1d5db;border-radius:8px;overflow:hidden;margin-top:10px;}
+.bar{background:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eee;}
+.logo{font-weight:bold;font-size:13px;}
+.menu-items{display:flex;gap:10px;font-size:12px;color:#111;}
+.hamburger-invisible{width:22px;height:16px;display:flex;flex-direction:column;justify-content:space-between;}
+.hamburger-invisible span{height:2px;background:#fff;display:block;}
+.hamburger-visible span{background:#111827;}
+.wrap-demo{font-size:12px;}
+.wrap-demo .row2{display:flex;flex-wrap:wrap;gap:8px;}
+.note{font-size:12px;color:#374151;margin-top:8px;}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:11px;}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px;}
+th,td{border-bottom:1px solid #e5e7eb;padding:6px;text-align:left;}
+</style>
+</head>
+<body>
+<h1>Bao cao quet loi responsive & De xuat sua - MasterCare For Pet</h1>
+<p class="note">Du lieu quet thuc tren main.mastercareforpet.com bang DOM/CSS runtime (khong doan).</p>
+
+<h2>Loi #1 (NANG): Hamburger menu mobile vo hinh</h2>
+<div class="grid">
+  <div class="card bad">
+    <span class="tag tag-bad">HIEN TAI</span>
+    <div class="mockheader">
+      <div class="bar" style="background:#fff;">
+        <div class="hamburger-invisible"><span></span><span></span><span></span></div>
+        <div class="logo">Master Care</div>
+        <div style="width:16px;"></div>
+      </div>
+    </div>
+    <div class="note">Icon menu mau trang (rgba(255,255,255,.8)) tren nen header trang &rarr; vo hinh 100%. Nguoi dung mobile khong thay nut mo menu nao.</div>
+  </div>
+  <div class="card good">
+    <span class="tag tag-good">DE XUAT</span>
+    <div class="mockheader">
+      <div class="bar" style="background:#fff;">
+        <div class="hamburger-invisible hamburger-visible"><span></span><span></span><span></span></div>
+        <div class="logo">Master Care</div>
+        <div style="width:16px;"></div>
+      </div>
+    </div>
+    <div class="note">Doi mau icon sang <code>#333</code> (dong mau voi icon tim kiem ben canh) &rarr; hien ro, bam duoc ngay.</div>
+  </div>
+</div>
+
+<h2>Loi #2 (TRUNG BINH): Menu rot dong / tranh cho o 768-1024px</h2>
+<div class="grid">
+  <div class="card bad">
+    <span class="tag tag-bad">HIEN TAI (~820px)</span>
+    <div class="wrap-demo">
+      <div class="row2">
+        <span>Trang chu</span><span>Tin tuc</span><span>San pham</span>
+      </div>
+      <div class="row2" style="margin-top:4px;">
+        <span style="background:#fde68a;padding:2px 6px;border-radius:4px;">Diem ban dai ly &larr; rot xuong dong 2</span>
+      </div>
+    </div>
+    <div class="note">Logo giua co dinh 200px chiem khong gian, menu desktop va menu mobile CUNG hien thi dong thoi (ca 2 co display khac none) &rarr; tranh cho, chu bi day xuong dong hoac mat hoan toan.</div>
+  </div>
+  <div class="card good">
+    <span class="tag tag-good">DE XUAT</span>
+    <div class="wrap-demo">
+      <div class="row2">
+        <span>&#9776;</span> <span style="font-weight:bold;">Master Care</span> <span>&#128269;</span>
+      </div>
+    </div>
+    <div class="note">Them breakpoint rieng 768-900px: chuyen sang hamburger SOM HON (truoc khi menu chu bi chat), dong bo logic voi mobile. Tranh trang thai "ca 2 menu cung hien" gay xung dot.</div>
+  </div>
+</div>
+
+<h2>Bang tong hop</h2>
+<table>
+<tr><th>#</th><th>Loi</th><th>Pham vi anh huong</th><th>File can sua</th><th>Cach sua</th></tr>
+<tr><td>1</td><td>Hamburger vo hinh tren mobile (&le;549px)</td><td>Toan bo nguoi dung dien thoai - khong vao duoc menu</td><td>1 file CSS override moi, include vao head cua tat ca trang</td><td>Them <code>.mobile-nav.nav-left i{color:#333}</code></td></tr>
+<tr><td>2</td><td>Menu rot dong 768-1024px</td><td>May tinh bang, laptop nho</td><td>Cung file CSS override</td><td>Hajax breakpoint show-for-medium xuong som hon (900px) hoac rut gon nhan menu</td></tr>
+<tr><td>3</td><td>Khoang trang lech 2 ben logo desktop &ge;1280px</td><td>Thay tham my, khong chan chuc nang</td><td>Cung file CSS override (tuy chon, sua sau)</td><td>Can lai flex layout header 3 cot deu</td></tr>
+</table>
+
+<h2>Cach trien khai (khong sua lap 29 file)</h2>
+<p class="note">Vi 29 file HTML deu nhung CSS rieng giong nhau, em se tao 1 file <code>assets/css/header-fix.css</code> roi chen 1 dong <code>&lt;link&gt;</code> vao cuoi phan <code>&lt;head&gt;</code> cua tat ca 29 file (script tu dong, khong sua tay tung file) &rarr; sua 1 noi, ap dung toan site, khong lech dong bo giua cac trang.</p>
+
+</body>
+</html>

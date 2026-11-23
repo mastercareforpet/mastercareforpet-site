@@ -1,0 +1,38 @@
+/* MasterCare For Pet - Header responsive fix (override, khong sua file flatsome.css goc) */
+
+/* FIX 1: Icon hamburger mobile vo hinh (trang tren nen trang) */
+@media (max-width: 549px) {
+  .mobile-nav.nav-left i,
+  .mobile-nav.nav-left a {
+    color: #333 !important;
+  }
+}
+
+/* FIX 2: Menu rot dong / tranh cho o dai 768-1024px.
+   Chuyen sang che do hamburger SOM HON (truoc 900px) de tranh viec
+   menu desktop (flex) va menu mobile (block) cung hien dong thoi
+   gay tranh cho voi logo giua. */
+@media (max-width: 900px) {
+  .header-nav-main {
+    display: none !important;
+  }
+  .show-for-medium {
+    display: flex !important;
+  }
+  .mobile-nav.nav-left i,
+  .mobile-nav.nav-left a {
+    color: #333 !important;
+  }
+}
+
+/* Dam bao hamburger/search icon luon du to de bam tren mobile (toi thieu 40x40 vung bam) */
+@media (max-width: 900px) {
+  .mobile-nav .nav-icon > a,
+  .mobile-nav .header-search > a {
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
