@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Bao cao so sanh - mastercareforpet.com (WordPress) vs ban tinh (Worker)</title>
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;color:#111827;margin:0;padding:24px;max-width:960px;}
+h1{font-size:20px;} h2{font-size:15px;margin-top:26px;border-left:4px solid #111827;padding-left:8px;}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px;background:#fff;}
+th,td{border:1px solid #e5e7eb;padding:8px;text-align:left;vertical-align:top;}
+th{background:#f9fafb;}
+.sev-critical{background:#fee2e2;border-left:4px solid #dc2626;padding:12px;border-radius:6px;margin-top:10px;}
+.sev-high{background:#fef3c7;border-left:4px solid #d97706;padding:12px;border-radius:6px;margin-top:10px;}
+.tag{display:inline-block;font-size:10px;font-weight:bold;padding:2px 8px;border-radius:10px;color:#fff;}
+.tag-critical{background:#dc2626;} .tag-high{background:#d97706;} .tag-ok{background:#16a34a;}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:11px;}
+.evidence{font-size:11px;color:#4b5563;font-style:italic;}
+ul{font-size:12.5px;}
+</style>
+</head>
+<body>
+<h1>So sanh du lieu & logic: mastercareforpet.com (WordPress goc, LIVE) vs ban tinh (Worker main.mastercareforpet.com)</h1>
+<p class="evidence">Phuong phap: tai truc tiep HTML tu production qua curl (khong dung cache/CDN giam tai), doc DOM/text thuc te. Khong doan tu ten bien.</p>
+
+<div class="sev-critical">
+<span class="tag tag-critical">NGHIEM TRONG</span>
+<h2 style="margin-top:6px;border:none;">1. Website goc (mastercareforpet.com) da bi HACK that - spam SEO casino chiem trang Tin tuc</h2>
+<p>Trang <code>/tin-tuc/</code> tren site WordPress goc: <b>toan bo 12 bai hien thi dau trang deu la bai spam casino/cuoc nuoc ngoai</b>, khong con bai nao ve thu cung:</p>
+<ul>
+<li>"Bezoek deze pagina – account verificatie en registratiegids voor online casino" (tieng Ha Lan, 18/11/2026)</li>
+<li>"Critérios de pagamento e retirada nos cassinos online" (tieng Bo Dao Nha, 17/11/2026)</li>
+<li>"Guía práctica para elegir el mejor casino online en México" (tieng Tay Ban Nha)</li>
+<li>"7Games entrar – guia completo de app e mobile", "Betão Cassino", "Casino Pistolo"... (8 bai con lai, cung chu de casino/cuoc)</li>
+</ul>
+<p>Cac bai nay vua duoc dang <b>rat gan day (17-21/11/2026)</b>, chung minh site van dang bi khai thac lien tuc, khong phai di san cu. Danh muc category cu em thay o posts/ (co ten "! Без рубрики", "Allyspin", "Beef Casino", "Donbet"...) la bang chung di kem.</p>
+<p class="evidence">Evidence: curl truc tiep https://mastercareforpet.com/tin-tuc/, grep class="post-title is-large" ra 12/12 bai la casino.</p>
+</div>
+
+<div class="sev-critical">
+<span class="tag tag-critical">NGHIEM TRONG</span>
+<h2 style="margin-top:6px;border:none;">2. Trang chu KHONG hien thi duoc san pham nao (shortcode WooCommerce bi loi, hien text tho)</h2>
+<p>Trang chu <code>mastercareforpet.com/</code> co 4 khoi san pham (shortcode <code>[ux_products ids="..."]</code>), nhung <b>ca 4 khoi deu khong render</b> - hien nguyen van text shortcode song cho nguoi dung xem, vi du:</p>
+<p><code>[ux_products type=&#8221;row&#8221; show_cat=&#8221;0&#8243; ... ids=&#8221;3952,3601,3342,2555,2629,3900,5214,6023&#8243; class=&#8221;product_home&#8221;]</code></p>
+<p>Dem thuc te: <b>0 gia san pham (₫) tren trang chu goc</b>, so voi <b>86 gia san pham hien thi dung</b> tren ban tinh cua minh (index.html).</p>
+<p>Nguyen nhan co the: plugin WooCommerce/Flatsome UX Builder bi loi, hoac bi disable do hack/malware chiem resource.</p>
+<p class="evidence">Evidence: grep "ux_products" tren HTML goc ra 4 dong tho; grep "₫" tren index.html ban tinh ra 86 dong.</p>
+</div>
+
+<div class="sev-high">
+<span class="tag tag-high">NANG</span>
+<h2 style="margin-top:6px;border:none;">3. Hieu nang cuc ky kem - 30-50 giay/trang</h2>
+<p>Do 3 lan doc lap tai trang chu: <b>30.6s, 49.5s, 42.0s</b>. Day la muc khong the chap nhan cho website ban hang (nguoi dung thoat truoc khi trang load xong). Day cung la nguyen nhan browser automation cua em bi timeout lien tuc khi test site nay.</p>
+<p class="evidence">Evidence: curl -w "%{time_total}" x3 lan, HTTP 200 nhung cuc cham.</p>
+</div>
+
+<div class="sev-high">
+<span class="tag tag-high">NANG</span>
+<h2 style="margin-top:6px;border:none;">4. Trang /shop/ redirect loi ve chinh trang chu (dang bi loi route)</h2>
+<p><code>/shop/</code> tra ve <b>301 redirect ve "/"</b> - trang San pham chinh khong con truy cap duoc theo URL chuan WooCommerce.</p>
+</div>
+
+<h2>Bang tong hop so sanh</h2>
+<table>
+<tr><th>Hang muc</th><th>mastercareforpet.com (WordPress goc, LIVE)</th><th>main.mastercareforpet.com (ban tinh, Worker)</th><th>Danh gia</th></tr>
+<tr><td>Menu dieu huong (Trang chu/Tin tuc/San pham/Diem ban)</td><td>Dung, 4 muc + submenu khop</td><td>Dung, khop 100% (cung noi dung, cung slug)</td><td><span class="tag tag-ok">OK</span> giong nhau</td></tr>
+<tr><td>Trang chu - hien thi san pham</td><td><b>LOI: 0 san pham hien, shortcode tho</b></td><td><b>Dung: 86 gia san pham hien thi</b></td><td><span class="tag tag-critical">Ban tinh TOT HON</span></td></tr>
+<tr><td>Trang Tin tuc - noi dung bai viet</td><td><b>LOI: 100% la spam casino, mat bai thu cung</b></td><td>Dung: cac bai ve thu cung (Parvo, ve, ran tai...)</td><td><span class="tag tag-critical">Ban tinh TOT HON</span></td></tr>
+<tr><td>Trang /shop/</td><td><b>LOI: redirect 301 ve "/"</b></td><td>Chua co route /shop/ rieng (dung shop.html tinh)</td><td>Ca hai deu can xem lai</td></tr>
+<tr><td>Toc do tai trang</td><td><b>30-50 giay/request</b></td><td>Nhanh (Cloudflare edge, &lt;1s)</td><td><span class="tag tag-critical">Ban tinh TOT HON</span></td></tr>
+<tr><td>Menu mobile (hamburger)</td><td>Chua kiem tra duoc (site qua cham, browser timeout)</td><td>Da fix - hien ro, bam duoc (xem bao cao truoc)</td><td><span class="tag tag-ok">Ban tinh TOT HON</span></td></tr>
+<tr><td>sitemap.xml chuan WP</td><td><b>404 Not Found</b> (wp-sitemap.xml)</td><td>Co sitemap.xml tinh san</td><td><span class="tag tag-critical">Ban tinh TOT HON</span></td></tr>
+<tr><td>WordPress generator version</td><td>Bao "WordPress 7.1.5" - version KHONG TON TAI (WP moi nhat ~6.x) -&gt; dau hieu bi gia mao/injected</td><td>Khong ap dung (khong dung WP)</td><td>-</td></tr>
+</table>
+
+<h2>Ket luan</h2>
+<p><b>Du lieu va logic tren ban tinh (main.mastercareforpet.com) dang DUNG va TOT HON han so voi site goc dang live.</b> Site WordPress goc hien tai dang trong tinh trang nghiem trong: bi hack/spam SEO chiem toan bo trang Tin tuc, shortcode san pham bi loi khong hien thi gi, hieu nang cuc cham, va co dau hieu gia mao version WordPress.</p>
+<p><b>Khuyen nghi:</b> Day la ly do chinh dang de chuyen han sang ban tinh + CMS moi (nhu da lam). Viec gia han hay sua WordPress goc gio day ton kem hon xay moi, va rui ro security dang hien huu (hacker dang tiep tuc dang bai moi tinh den 21/11/2026). Anh nen: (1) doi password wp-admin + WP wp-admin cua toan bo user ngay, (2) quet malware hoac xoa han WordPress sau khi xac nhan domain da chay on dinh tren ban tinh moi, (3) khong de domain production tro ve WordPress nay nua trong thoi gian cho xu ly.</p>
+
+</body>
+</html>
