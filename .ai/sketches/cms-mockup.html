@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Mockup - He thong dang bai MasterCare</title>
+<style>
+  body{background:#f3f4f6;color:#111827;font-family:Arial,Helvetica,sans-serif;margin:0;padding:24px;}
+  h1{font-size:20px;margin:0 0 4px;}
+  .sub{color:#4b5563;font-size:13px;margin-bottom:20px;}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab-btn{background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;color:#111827;}
+  .tab-btn.active{background:#111827;color:#fff;border-color:#111827;}
+  .panel{display:none;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:20px;max-width:760px;}
+  .panel.active{display:block;}
+  label{display:block;font-size:12px;font-weight:bold;margin:12px 0 4px;color:#374151;}
+  input,select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;}
+  .toolbar{display:flex;gap:4px;border:1px solid #d1d5db;border-bottom:none;border-radius:6px 6px 0 0;padding:6px;background:#f9fafb;}
+  .toolbar span{width:28px;height:24px;background:#fff;border:1px solid #e5e7eb;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:bold;color:#374151;}
+  .editor{border:1px solid #d1d5db;border-radius:0 0 6px 6px;min-height:160px;padding:12px;font-size:13px;color:#111827;}
+  .editor h2{font-size:15px;margin:6px 0;}
+  .editor img{max-width:120px;border-radius:6px;display:block;margin:6px 0;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .btn{display:inline-block;margin-top:16px;padding:9px 18px;border-radius:6px;border:none;font-size:13px;font-weight:bold;cursor:pointer;}
+  .btn-primary{background:#111827;color:#fff;}
+  .btn-ghost{background:#fff;border:1px solid #d1d5db;color:#111827;margin-right:8px;}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;}
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;}
+  .badge-admin{background:#111827;color:#fff;}
+  .badge-staff{background:#e5e7eb;color:#111827;}
+  .note{background:#fef9c3;border:1px solid #fde047;border-radius:6px;padding:10px;font-size:12px;margin-top:14px;color:#713f12;}
+  .post-preview{border:1px solid #e5e7eb;border-radius:8px;padding:16px;background:#fafafa;}
+  .post-preview h1{font-size:20px;}
+  .post-preview .meta{font-size:12px;color:#6b7280;margin-bottom:10px;}
+</style>
+</head>
+<body>
+<h1>Mockup: He thong dang bai cho nhan vien - MasterCare For Pet</h1>
+<div class="sub">4 man hinh chinh. Bam tab de xem tung buoc.</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab(0)">1. Dang nhap</button>
+  <button class="tab-btn" onclick="showTab(1)">2. Admin - Tao tai khoan NV</button>
+  <button class="tab-btn" onclick="showTab(2)">3. Nhan vien - Viet bai</button>
+  <button class="tab-btn" onclick="showTab(3)">4. Ket qua hien thi tren site</button>
+</div>
+
+<div class="panel active" id="p0">
+  <h2>Man hinh dang nhap /quan-tri</h2>
+  <label>Tai khoan</label><input value="nhanvien1" readonly>
+  <label>Mat khau</label><input type="password" value="********" readonly>
+  <button class="btn btn-primary">Dang nhap</button>
+  <div class="note">Khong co nut "Dang ky". Tai khoan chi duoc tao boi Admin (tab 2). Dang nhap xong Staff vao thang man hinh Viet bai, Admin vao them man hinh Quan ly tai khoan.</div>
+</div>
+
+<div class="panel" id="p1">
+  <h2>Admin - Quan ly tai khoan nhan vien</h2>
+  <div class="row2">
+    <div><label>Ten dang nhap</label><input placeholder="nhanvien2"></div>
+    <div><label>Mat khau tam</label><input placeholder="tu dong sinh hoac nhap tay"></div>
+  </div>
+  <label>Ho ten hien thi (tac gia bai viet)</label><input placeholder="Nguyen Van A">
+  <button class="btn btn-primary">+ Tao tai khoan</button>
+  <table>
+    <tr><th>Ten dang nhap</th><th>Ho ten</th><th>Vai tro</th><th>So bai da dang</th><th></th></tr>
+    <tr><td>admin</td><td>Thien Phu</td><td><span class="badge badge-admin">Admin</span></td><td>-</td><td>-</td></tr>
+    <tr><td>nhanvien1</td><td>Tran Thi B</td><td><span class="badge badge-staff">Staff</span></td><td>4</td><td><a href="#">Doi mat khau</a> | <a href="#">Khoa</a></td></tr>
+  </table>
+  <div class="note">Admin xoa duoc BAT KY bai viet nao. Staff chi xoa/sua duoc bai cua chinh minh.</div>
+</div>
+
+<div class="panel" id="p2">
+  <h2>Nhan vien - Viet bai moi</h2>
+  <label>Tieu de bai viet</label><input placeholder="Vi du: 5 cach giup cho het rung long mua he">
+  <label>Chuyen muc</label>
+  <select><option>Cam nang</option><option>Tin tuc</option><option>Kien thuc ve thu cung</option></select>
+  <label>Anh dai dien (cover)</label><input type="file" disabled>
+  <label>Noi dung (co the dinh dang: Heading, Bold, Italic, danh sach, chen anh)</label>
+  <div class="toolbar">
+    <span>B</span><span><i>I</i></span><span>H2</span><span>H3</span><span>&#8226;</span><span>1.</span><span>IMG</span><span>Link</span>
+  </div>
+  <div class="editor" contenteditable="true">
+    <h2>Vi sao cho rung long nhieu vao he?</h2>
+    <p>Day la noi dung mau nhan vien go vao, co the <b>in dam</b>, <i>in nghieng</i>, chen anh minh hoa...</p>
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70'%3E%3Crect width='120' height='70' fill='%23d1d5db'/%3E%3C/svg%3E">
+    <ul><li>Mach 1</li><li>Mach 2</li></ul>
+  </div>
+  <button class="btn btn-ghost">Luu nhap</button>
+  <button class="btn btn-primary">Dang bai ngay</button>
+  <div class="note">Bam "Dang bai ngay" la bai len site thuc te lien tuc, KHONG qua buoc duyet cua Admin (theo anh da chon).</div>
+</div>
+
+<div class="panel" id="p3">
+  <h2>Sau khi dang: bai xuat hien ngay o tin-tuc.html</h2>
+  <div class="post-preview">
+    <h1>5 cach giup cho het rung long mua he</h1>
+    <div class="meta">Dang boi Tran Thi B - 23/11/2026 - Cam nang</div>
+    <h2>Vi sao cho rung long nhieu vao he?</h2>
+    <p>Day la noi dung mau nhan vien go vao, co the <b>in dam</b>, <i>in nghieng</i>, chen anh minh hoa...</p>
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70'%3E%3Crect width='120' height='70' fill='%23d1d5db'/%3E%3C/svg%3E" style="max-width:200px;border-radius:6px;">
+    <ul><li>Mach 1</li><li>Mach 2</li></ul>
+  </div>
+  <div class="note">Trang bai viet moi dung chung header/footer/CSS voi 25 bai cu (giu dong bo thuong hieu), nhung noi dung lay tu Database (D1) qua API, khong phai file .html tinh viet tay nhu truoc. Danh sach tren tin-tuc.html se tu cap nhat them bai moi nhat len dau.</div>
+</div>
+
+<script>
+function showTab(i){
+  document.querySelectorAll('.panel').forEach((p,idx)=>p.classList.toggle('active', idx===i));
+  document.querySelectorAll('.tab-btn').forEach((b,idx)=>b.classList.toggle('active', idx===i));
+}
+</script>
+</body>
+</html>

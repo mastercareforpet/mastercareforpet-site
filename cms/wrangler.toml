@@ -1,0 +1,13 @@
+name = "mastercareforpet-cms"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[assets]
+directory = "../"
+binding = "ASSETS"
+not_found_handling = "none"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mastercareforpet-cms"
+database_id = "8705ea6d-be55-4514-80dd-1c135da41f4a"
