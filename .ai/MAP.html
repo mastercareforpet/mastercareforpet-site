@@ -46,7 +46,7 @@ button.export{margin-top:16px;border:1px solid #111827;background:#111827;color:
 </pre>
 
 <script>
-const ROADMAP_VERSION = "v1.1-2026-11-28-plan-b";
+const ROADMAP_VERSION = "v1.2-2026-11-28-shopee-sync";
 const DEFAULT_TASKS = [
   { id: "t1", cat: "SECURITY", title: "Phat hien + dọn 840 dong category spam hack (casino/gambling) khoi 30 file", done: true, note: "commit cb372b3" },
   { id: "t2", cat: "UI", title: "Fix icon hamburger mobile vo hinh + menu rot dong 768-1024px", done: true, note: "commit 09befc0, assets/css/header-fix.css" },
@@ -61,6 +61,7 @@ const DEFAULT_TASKS = [
   { id: "t9c", cat: "CMS", title: "Them tinh nang Luu nhap (draft), Xem truoc (/quan-tri/preview) va Xuat ban 1-click trong CMS", done: true, note: "posts.status + /api/posts/:id/publish" },
   { id: "t9d", cat: "UI", title: "Sua toan bo loi giao dien desktop/mobile (shop sidebar spam + footer, badge, nut Xem them, bo loc danh muc, menu mobile, /quan-tri tieng Viet co dau) + browser verify PASS", done: true, note: "header-fix.css?v=20261128c, cms/patch_ui_fixes.py, cms/src/index.js" },
   { id: "t9e", cat: "UI", title: "Them nut Dang nhap (/quan-tri) tren header desktop, icon/menu mobile va footer tren ca 43 trang + verify live", done: true, note: "cms/patch_add_login_button.py, header-fix.css?v=20261128d" },
+  { id: "t9f", cat: "CATALOG", title: "Dong bo 53 san pham that tu Shopee Mall (bo 2 Thu Cam On), tai 51 anh local, gia goc niem yet, 3 nhom + search 43 trang", done: true, note: "cms/sync_shopee_products.py, assets/images/products/, site-cta.js?v=20261128d" },
   { id: "t10", cat: "CMS", title: "Doi password admin tam (***REDACTED_OLD_TEMP_PASSWORD***) tai /quan-tri -> Doi mat khau", done: false },
   { id: "t11", cat: "CMS", title: "(Tuy chon) Bat R2 + cap quyen token de tao bucket mastercareforpet-media (hien dang luu anh WebP vao D1 media)", done: false },
   { id: "t12", cat: "SEO", title: "Tro DNS mastercareforpet.com sang Worker khi test on dinh", done: false },

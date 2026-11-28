@@ -1,23 +1,23 @@
 # .ai/STATE.md — Hot-state handoff
 
-**Checkpoint:** Login Buttons (Header/Mobile/Drawer/Footer) + UI Polish (2026-11-28)
-**Domain live:** main.mastercareforpet.com (Cloudflare Worker `mastercareforpet-site`, Version `6dc1e171`)
+**Checkpoint:** Shopee Mall Product Catalog Sync (53 products + local images) (2026-11-28)
+**Domain live:** main.mastercareforpet.com (Cloudflare Worker `mastercareforpet-site`, Version `bdaa99b1`)
 **Domain goc (KHONG DONG VAO):** mastercareforpet.com — WordPress con hack, cho DNS cut-over sau khi on
 
-## 1. Phiên Hiện Tại (Nút Đăng nhập + Sửa lỗi UI + Lưu nháp/Xem trước)
-- **Nút Đăng nhập (`/quan-tri`) trên cả `43/43` trang HTML + `post-shell.js` (`cms/patch_add_login_button.py`):**
-  - Header desktop: pill navy **Đăng nhập** (`.mc-login-btn`) bên cạnh icon tìm kiếm.
-  - Header mobile (`414×896`): icon user góc phải (`.mc-login-icon`) + mục **Đăng nhập quản trị** ở cuối menu mobile (`#main-menu`).
-  - Footer: link **Đăng nhập quản trị** (`.footer-login-link`) cạnh dòng bản quyền.
-- **Public site UI (`assets/css/header-fix.css?v=20261128d`, `assets/js/site-cta.js?v=20261128c`):**
-  - Sửa `shop.html` (xóa sidebar spam `flatsome_recent_posts-2`, grid full-width `large-12`, cập nhật footer công ty mới), gỡ `-` thừa & Google Fonts lỗi khỏi `43/43` file, fix badge đỏ 1 dòng, nút `Xem thêm sản phẩm` `#1c3d5a`, bộ lọc `.home-tab-btn` ẩn cả grid & `.row_xemthem`, menu mobile nền trắng đặc + `.mfp-bg` che logo, mũi tên `>` `/tin-tuc` inline.
-- **CMS `/quan-tri` (`cms/src/index.js`):**
-  - Giao diện Việt hóa có dấu, logo MasterCare, Hiện/Ẩn mật khẩu, báo lỗi inline, `.table-wrap` cuộn ngang mobile, Lưu nháp, Xem trước (`/quan-tri/preview`), Xuất bản 1-click, Sửa bài (`PUT`), Tải ảnh nén WebP (`/api/upload`), Thống kê Zalo/Shopee, Khách đăng ký (`/api/leads`).
+## 1. Phiên Hiện Tại (Đồng bộ sản phẩm Shopee Mall)
+- **Catalog Sync (`cms/sync_shopee_products.py`, `cms/shopee-products.json`):**
+  - Nhập 55 mục từ Shopee Mall `shopee.vn/mastercareforpet#product_list`, lọc bỏ 2 mục `Thư Cảm Ơn` -> giữ **53 sản phẩm thật** chia 3 nhóm: `cham-soc` (`19`), `dinh-duong` (`22`), `phu-kien` (`12`).
+  - Tải về **51 file ảnh gốc** (cho 53 sản phẩm) vào `assets/images/products/` (`loading="lazy"`).
+  - Hiển thị **giá gốc niêm yết** (tính lại từ giá bán & % giảm, bỏ badge `-%` và bỏ `.old-price` gạch ngang), nút `Chi tiết` trỏ thẳng link Shopee từng sản phẩm (`target="_blank" rel="noopener"`), nút `Mua qua Zalo` giữ `btn-quick-order` mở `https://zalo.me/0776552555` + tracking `/api/track`.
+  - **`shop.html`:** Hiển thị đủ **53 sản phẩm** theo 3 tab (`19` / `22` / `12`) và bỏ section lặp phía dưới.
+  - **`index.html`:** Hiển thị **Top 12 sản phẩm bán chạy nhất** (`4` sản phẩm/nhóm) + nút `Xem tất cả 53 sản phẩm →` trỏ `shop.html`.
+- **Search & Tabs (`assets/js/site-cta.js?v=20261128d`, `cms/src/post-shell.js`):**
+  - Cập nhật `STATIC_SEARCH_ITEMS` với đủ 53 sản phẩm Shopee + tab filter `cham-soc` / `dinh-duong` / `phu-kien` trên `43/43` trang HTML.
 
-## 2. Bằng Chứng Kiểm Thử (sau deploy Version `6dc1e171`)
-- Live `/?v=login2`: `header-login-li=True`, `header-login-mobile=True`, `menu-item-login=True`, `footer-login-link=True`.
-- Browser (`/?v=login1` & `/?v=ui20261128c`, `1280×800` & `414×896`): nút **Đăng nhập** desktop & icon mobile click mở thẳng `/quan-tri`, không đè logo; toàn bộ badge, `Xem thêm sản phẩm`, lọc danh mục, menu mobile, `/shop`, `/tin-tuc`, `/quan-tri` đạt chuẩn.
-- Automated tests: `9/9` checks passed (`tests/test_site_integrity.py` + `tests/test_checkpoint_integrity.py`).
+## 2. Bằng Chứng Kiểm Thử (sau deploy Version `bdaa99b1`)
+- HTML tag balance: `index.html unclosed: []`, `shop.html unclosed: []`.
+- Automated tests: `9/9` checks passed (`tests/test_site_integrity.py` + `tests/test_checkpoint_integrity.py`) + `node --check assets/js/site-cta.js`.
+- Browser live (`/?v=20261128d` & `/shop?v=20261128d`, `1280×800`): 12 card trang chủ + 53 card `/shop`, ảnh local HTTP 200 (0 lỗi ảnh), 0 badge giảm giá/gạch ngang, lọc tab hoạt động chuẩn, tìm kiếm `Cần Câu Mèo` hiển thị đúng sản phẩm `22.000₫`.
 
 ## 3. Việc Tiếp Theo (chưa làm)
 - **Admin CMS đổi mật khẩu tạm** `***REDACTED_OLD_TEMP_PASSWORD***` tại `/quan-tri` -> tab `Đổi mật khẩu`.
