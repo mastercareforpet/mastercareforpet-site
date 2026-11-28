@@ -1,12 +1,12 @@
 {
   "project": "mastercareforpet-site",
   "description": "MasterCare For Pet — static multipage site (WordPress/Flatsome export) + Cloudflare Worker CMS (D1-backed) serving main.mastercareforpet.com",
-  "git_commit": "b1a5c49110d5d769a3f717e1f05e2ac53d698164",
-  "git_commit_short": "b1a5c49",
+  "git_commit": "909d721a781609a632351b9e4148c9fb7cae541d",
+  "git_commit_short": "909d721",
   "codegraph": {
-    "files": "35",
-    "nodes": "487",
-    "edges": "4.393",
+    "files": "37",
+    "nodes": "508",
+    "edges": "4.445",
     "raw_available": true
   },
   "architecture_layers": [
@@ -20,11 +20,11 @@
     },
     {
       "layer": "cms-worker",
-      "desc": "cms/src/index.js + seo-routes.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/bai-viet/:slug (shared Flatsome shell),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes."
+      "desc": "cms/src/index.js + seo-routes.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/bai-viet/:slug (shared Flatsome shell),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes."
     },
     {
       "layer": "d1-database",
-      "desc": "D1 database mastercareforpet-cms: tables users (sha256 password hash, role admin/staff), posts, sessions, media, cta_clicks."
+      "desc": "D1 database mastercareforpet-cms: tables users (sha256 password hash, role admin/staff), posts, sessions, media, cta_clicks, leads."
     }
   ],
   "guided_tour": [
