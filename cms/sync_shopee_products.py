@@ -325,7 +325,7 @@ def update_menus_and_cache_all_43() -> int:
     return updated
 
 
-def patch_index_html(top20: list[dict], total_all: int) -> None:
+def patch_index_html(all_items: list[dict]) -> None:
     path = ROOT / "index.html"
     txt = path.read_text(encoding="utf-8")
     start_marker = '<section class="section sec_sp" id="section_1877735943">'
@@ -334,7 +334,7 @@ def patch_index_html(top20: list[dict], total_all: int) -> None:
     i_end = txt.find(end_marker)
     assert i_start != -1 and i_end != -1 and i_start < i_end, "index.html markers missing"
 
-    inner = render_catalog_inner(top20, total_all=total_all, is_home=True)
+    inner = render_catalog_inner(all_items, total_all=len(all_items), is_home=False)
     replacement = f"""<section class="section sec_sp" id="section_1877735943">
 \t<div class="bg section-bg fill bg-fill bg-loaded"></div>
 \t<div class="section-content relative">
@@ -553,10 +553,9 @@ def main() -> None:
 
     # 1. Update menus & cache busters on all 43 files first (including tin-tuc.html)
     bumped = update_menus_and_cache_all_43()
-    # 2. Patch shop.html (53) and index.html (top 20)
-    top20 = pick_home_featured(items, per_group=4)
+    # 2. Patch shop.html and index.html with all 53 products across 5 groups
     patch_shop_html(items)
-    patch_index_html(top20, total_all=len(items))
+    patch_index_html(items)
     # 3. Generate 53 standalone product pages from updated tin-tuc.html shell
     n_pages = generate_product_pages(items)
     # 4. Update site search items + SEO sitemap slugs
@@ -564,7 +563,7 @@ def main() -> None:
     write_product_slugs_js(items)
 
     counts = {s: sum(1 for x in items if x["category"] == s) for s, _, _, _ in CATEGORIES}
-    print(f"Synced {len(items)} products ({counts}); top {len(top20)} on index.html; built {n_pages} san-pham/*.html; updated {bumped} existing HTML menus.")
+    print(f"Synced {len(items)} products ({counts}) identically on index.html & shop.html; built {n_pages} san-pham/*.html; updated {bumped} existing HTML menus.")
 
 
 if __name__ == "__main__":
