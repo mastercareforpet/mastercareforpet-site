@@ -28,6 +28,12 @@ def test_no_hacker_or_broken_modal_remnants():
         "admin-ajax.php",
         "zalo.me/https://",
         "WooCommerce not Found",
+        "WooCommerce needed",
+        "flatsome-googlefonts-css",
+        "TNT ROYAL",
+        "flatsome_recent_posts",
+        "Supply Chain",
+        "0783889888",
     )
     for f in ALL_HTMLS:
         txt = f.read_text(encoding="utf-8", errors="ignore")

@@ -140,9 +140,9 @@
     modal.style.cssText = "display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999999;align-items:flex-start;justify-content:center;padding-top:70px;box-sizing:border-box;";
     modal.innerHTML =
       '<div style="background:#fff;border-radius:12px;max-width:620px;width:92%;overflow:hidden;box-shadow:0 15px 40px rgba(0,0,0,0.3);position:relative;">' +
-        '<button id="mc-close-search" type="button" style="position:absolute;top:10px;right:14px;background:none;border:none;font-size:26px;cursor:pointer;color:#666;line-height:1;">&times;</button>' +
+        '<button id="mc-close-search" type="button" style="position:absolute;top:10px;right:12px;background:none;border:none;font-size:26px;cursor:pointer;color:#666;line-height:1;margin:0;padding:4px 8px;width:auto;min-width:0;">&times;</button>' +
         '<div style="padding:20px;">' +
-          '<h3 style="margin:0 0 12px;font-size:17px;color:#1c3d5a;">Tìm kiếm sản phẩm &amp; bài viết</h3>' +
+          '<h3 style="margin:0 0 12px;font-size:17px;color:#1c3d5a;padding-right:28px;">Tìm kiếm sản phẩm &amp; bài viết</h3>' +
           '<input id="mc-search-input" type="text" placeholder="Nhập từ khóa (vd: sữa tắm, ve rận, pate, parvo...)" style="width:100%;padding:11px 14px;border:2px solid #1c3d5a;border-radius:8px;font-size:15px;box-sizing:border-box;">' +
           '<div id="mc-search-results" style="margin-top:12px;max-height:360px;overflow-y:auto;"></div>' +
         '</div>' +
@@ -151,7 +151,15 @@
 
     document.getElementById("mc-close-search").addEventListener("click", function () { modal.style.display = "none"; });
     modal.addEventListener("click", function (e) { if (e.target === modal) modal.style.display = "none"; });
-    document.getElementById("mc-search-input").addEventListener("input", renderSearchResults);
+    var inpEl = document.getElementById("mc-search-input");
+    inpEl.addEventListener("input", renderSearchResults);
+    inpEl.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !inpEl.value.trim()) {
+        e.preventDefault();
+        document.getElementById("mc-search-results").innerHTML =
+          '<div style="padding:12px;color:#b45309;background:#fef3c7;border-radius:6px;font-size:13px;text-align:center;">Vui lòng nhập từ khóa (vd: sữa tắm, pate, ve rận...)</div>';
+      }
+    });
     return modal;
   }
 
@@ -284,4 +292,47 @@
       submitLadiForm(ladiForm);
     }
   }, true);
+
+  // 4. Category filter tabs (index.html & shop.html): toggle BOTH section headings AND product grids
+  var tabGroups = {
+    "thuc-an-tuoi": ["section-thuc-an-tuoi", "grid-thuc-an-tuoi"],
+    "thuc-an-say-kho": ["section-thuc-an-say-kho", "grid-thuc-an-say-kho"],
+    "my-pham": ["section-my-pham", "grid-my-pham"],
+    "tat-ca": ["section-tat-ca-san-pham", "grid-tat-ca-san-pham"]
+  };
+  document.addEventListener("click", function (e) {
+    var tabBtn = e.target.closest(".home-tab-btn");
+    if (!tabBtn) return;
+    e.preventDefault();
+    var target = tabBtn.getAttribute("data-target") || "all";
+    document.querySelectorAll(".home-tab-btn").forEach(function (b) {
+      b.style.background = "#fff";
+      b.style.color = "#444";
+      b.style.border = "1px solid #ddd";
+      b.classList.remove("active");
+    });
+    tabBtn.style.background = "#1c3d5a";
+    tabBtn.style.color = "#fff";
+    tabBtn.style.border = "1px solid #1c3d5a";
+    tabBtn.classList.add("active");
+
+    Object.keys(tabGroups).forEach(function (key) {
+      var show = target === "all" || target === key;
+      tabGroups[key].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (id.indexOf("grid-") === 0) {
+          el.style.display = show ? "flex" : "none";
+        } else {
+          el.style.display = show ? "block" : "none";
+        }
+      });
+    });
+
+    document.querySelectorAll(".row_xemthem").forEach(function (row) {
+      if (row.querySelector(".btn_xemthem")) {
+        row.style.display = target === "all" ? "" : "none";
+      }
+    });
+  });
 })();

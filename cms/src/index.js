@@ -100,36 +100,68 @@ function base64ToBytes(b64) {
 }
 
 const LOGIN_PAGE = `<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><title>Dang nhap - MasterCare For Pet</title>
+<html lang="vi"><head><meta charset="UTF-8"><title>Đăng nhập quản trị - MasterCare For Pet</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}
-.box{background:#fff;padding:32px;border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.08);width:320px;}
-h1{font-size:18px;margin:0 0 20px;color:#111827;}
-label{display:block;font-size:12px;font-weight:bold;color:#374151;margin:12px 0 4px;}
-input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;}
-button{width:100%;margin-top:18px;padding:10px;background:#111827;color:#fff;border:none;border-radius:6px;font-size:13px;font-weight:bold;cursor:pointer;}
-.err{color:#b91c1c;font-size:12px;margin-top:10px;display:none;}
+*{box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:linear-gradient(135deg,#f1f5f9 0%,#e2e8f0 100%);display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:16px;color:#0f172a;}
+.box{background:#fff;padding:28px 26px 24px;border-radius:14px;box-shadow:0 12px 32px rgba(15,23,42,.1);width:100%;max-width:380px;border:1px solid #e2e8f0;}
+.brand{display:flex;align-items:center;justify-content:center;margin-bottom:14px;}
+.brand img{height:48px;width:auto;object-fit:contain;}
+h1{font-size:18px;margin:0 0 6px;color:#1c3d5a;text-align:center;}
+.sub{font-size:13px;color:#64748b;text-align:center;margin:0 0 18px;}
+label{display:block;font-size:12px;font-weight:700;color:#334155;margin:12px 0 5px;}
+.pw-wrap{position:relative;}
+input{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px;outline:none;transition:border-color .15s;}
+input:focus{border-color:#1c3d5a;box-shadow:0 0 0 3px rgba(28,61,90,.1);}
+.pw-wrap input{padding-right:54px;}
+.pw-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:#475569;font-size:12px;font-weight:600;cursor:pointer;padding:4px 6px;width:auto;margin:0;}
+.btn-login{width:100%;margin-top:18px;padding:11px;background:#1c3d5a;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:background .15s;}
+.btn-login:hover{background:#142d44;}
+.err{color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:8px 10px;border-radius:8px;font-size:12.5px;margin-top:12px;display:none;}
+.back{display:block;text-align:center;margin-top:16px;font-size:12.5px;color:#475569;text-decoration:none;}
+.back:hover{color:#1c3d5a;text-decoration:underline;}
 </style></head>
 <body>
 <div class="box">
-<h1>MasterCare For Pet &mdash; Dang nhap quan tri</h1>
-<form id="f">
-<label>Tai khoan</label><input name="username" required>
-<label>Mat khau</label><input name="password" type="password" required>
-<button type="submit">Dang nhap</button>
-<div class="err" id="err">Sai tai khoan hoac mat khau</div>
-</form>
+  <div class="brand"><img src="/assets/images/Logo-MasterCare-For-Pet-Moi-09-1024x512.png" alt="MasterCare For Pet"></div>
+  <h1>Quản trị nội dung</h1>
+  <p class="sub">Đăng nhập bằng tài khoản nhân viên hoặc quản trị</p>
+  <form id="f" novalidate>
+    <label for="u">Tài khoản</label>
+    <input id="u" name="username" autocomplete="username" placeholder="Nhập tên đăng nhập">
+    <label for="p">Mật khẩu</label>
+    <div class="pw-wrap">
+      <input id="p" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu">
+      <button type="button" class="pw-toggle" id="pwToggle">Hiện</button>
+    </div>
+    <button type="submit" class="btn-login">Đăng nhập</button>
+    <div class="err" id="err"></div>
+  </form>
+  <a class="back" href="/">&larr; Về trang chủ MasterCare For Pet</a>
 </div>
 <script>
+const pwInput = document.getElementById('p');
+document.getElementById('pwToggle').addEventListener('click', function(){
+  const show = pwInput.type === 'password';
+  pwInput.type = show ? 'text' : 'password';
+  this.textContent = show ? 'Ẩn' : 'Hiện';
+});
 document.getElementById('f').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const err = document.getElementById('err');
   const fd = new FormData(e.target);
-  const r = await fetch('/api/login', { method: 'POST', body: JSON.stringify({
-    username: fd.get('username'), password: fd.get('password')
-  }), headers: {'Content-Type':'application/json'} });
+  const username = String(fd.get('username') || '').trim();
+  const password = String(fd.get('password') || '');
+  if (!username || !password) {
+    err.textContent = 'Vui lòng nhập đầy đủ Tài khoản và Mật khẩu.';
+    err.style.display = 'block';
+    return;
+  }
+  err.style.display = 'none';
+  const r = await fetch('/api/login', { method: 'POST', body: JSON.stringify({ username, password }), headers: {'Content-Type':'application/json'} });
   if (r.ok) { location.href = '/quan-tri'; }
-  else { document.getElementById('err').style.display = 'block'; }
+  else { err.textContent = 'Sai tài khoản hoặc mật khẩu.'; err.style.display = 'block'; }
 });
 </script>
 </body></html>`;
@@ -141,85 +173,102 @@ function dashboardPage(user) {
   const usersTabIndex = isAdmin ? 4 : -1;
   const pwTabIndex = isAdmin ? 5 : 4;
   return `<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8"><title>Quan tri - MasterCare For Pet</title>
+<html lang="vi"><head><meta charset="UTF-8"><title>Quản trị - MasterCare For Pet</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;color:#111827;margin:0;}
-header{background:#111827;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;}
-header b{font-size:14px;}
-header button{background:transparent;border:1px solid #4b5563;color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;}
-.wrap{max-width:920px;margin:20px auto;padding:0 16px;}
+*{box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;}
+header{background:#1c3d5a;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.08);}
+.hdr-left{display:flex;align-items:center;gap:10px;}
+.hdr-left b{font-size:14px;}
+.hdr-actions{display:flex;align-items:center;gap:8px;}
+.hdr-link{color:#e2e8f0;text-decoration:none;font-size:12.5px;padding:6px 10px;border-radius:6px;border:1px solid rgba(255,255,255,.25);}
+.hdr-link:hover{background:rgba(255,255,255,.1);color:#fff;}
+header button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12.5px;font-weight:600;}
+header button:hover{background:rgba(255,255,255,.22);}
+.wrap{max-width:960px;margin:20px auto;padding:0 16px 32px;}
 .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
-.tab-btn{background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
-.tab-btn.active{background:#111827;color:#fff;border-color:#111827;}
-.panel{display:none;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:20px;}
+.tab-btn{background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;color:#334155;cursor:pointer;transition:all .15s;}
+.tab-btn.active{background:#1c3d5a;color:#fff;border-color:#1c3d5a;box-shadow:0 2px 8px rgba(28,61,90,.2);}
+.panel{display:none;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;box-shadow:0 2px 10px rgba(15,23,42,.04);}
 .panel.active{display:block;}
-label{display:block;font-size:12px;font-weight:bold;margin:12px 0 4px;color:#374151;}
-input,select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;}
-.toolbar{display:flex;gap:4px;border:1px solid #d1d5db;border-bottom:none;border-radius:6px 6px 0 0;padding:6px;background:#f9fafb;flex-wrap:wrap;align-items:center;}
-.toolbar button{height:28px;padding:0 9px;background:#fff;border:1px solid #e5e7eb;border-radius:4px;font-size:12px;font-weight:bold;cursor:pointer;}
-.editor{border:1px solid #d1d5db;border-radius:0 0 6px 6px;min-height:240px;padding:12px;font-size:13px;overflow-y:auto;background:#fff;}
-.editor img{max-width:340px;display:block;margin:8px 0;border-radius:6px;}
-.btn{display:inline-block;margin-top:16px;padding:9px 18px;border-radius:6px;border:none;font-size:13px;font-weight:bold;cursor:pointer;}
-.btn-primary{background:#111827;color:#fff;}
-.btn-secondary{background:#e5e7eb;color:#111827;margin-left:8px;}
-.btn-outline{background:#fff;color:#111827;border:1px solid #d1d5db;margin-left:8px;}
-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;}
-th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;}
-.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;}
-.badge-admin{background:#111827;color:#fff;}
-.badge-staff{background:#e5e7eb;color:#111827;}
+label{display:block;font-size:12.5px;font-weight:700;margin:12px 0 5px;color:#334155;}
+input,select{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13.5px;outline:none;}
+input:focus,select:focus{border-color:#1c3d5a;box-shadow:0 0 0 3px rgba(28,61,90,.08);}
+.toolbar{display:flex;gap:4px;border:1px solid #cbd5e1;border-bottom:none;border-radius:8px 8px 0 0;padding:7px;background:#f8fafc;flex-wrap:wrap;align-items:center;}
+.toolbar button{height:28px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;color:#1e293b;}
+.toolbar button:hover{background:#f1f5f9;}
+.editor{border:1px solid #cbd5e1;border-radius:0 0 8px 8px;min-height:260px;padding:14px;font-size:14px;line-height:1.6;overflow-y:auto;background:#fff;outline:none;}
+.editor img{max-width:360px;display:block;margin:8px 0;border-radius:8px;}
+.actions-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 18px;border-radius:8px;border:none;font-size:13px;font-weight:700;cursor:pointer;}
+.btn-primary{background:#1c3d5a;color:#fff;}
+.btn-primary:hover{background:#142d44;}
+.btn-secondary{background:#e2e8f0;color:#0f172a;}
+.btn-outline{background:#fff;color:#1c3d5a;border:1px solid #cbd5e1;}
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;min-width:560px;}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #e2e8f0;vertical-align:middle;}
+th{font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:.02em;}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap;}
+.badge-admin{background:#1c3d5a;color:#fff;}
+.badge-staff{background:#e2e8f0;color:#0f172a;}
 .badge-draft{background:#fef3c7;color:#92400e;}
 .badge-pub{background:#dcfce7;color:#166534;}
-.msg{font-size:12px;margin-top:8px;color:#15803d;}
-a.act{color:#1d4ed8;font-size:12px;cursor:pointer;margin-right:10px;}
-a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
+.msg{font-size:12.5px;margin-top:10px;color:#15803d;font-weight:600;}
+a.act{color:#1d4ed8;font-size:12.5px;cursor:pointer;margin-right:10px;text-decoration:none;font-weight:600;}
+a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
 .kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
-.kpi{flex:1;min-width:160px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;}
-.kpi .val{font-size:22px;font-weight:bold;color:#111827;margin-top:4px;}
-.kpi .lbl{font-size:12px;color:#6b7280;}
+.kpi{flex:1;min-width:150px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;}
+.kpi .val{font-size:22px;font-weight:800;color:#1c3d5a;margin-top:4px;}
+.kpi .lbl{font-size:12px;color:#64748b;}
 </style></head>
 <body>
-<header><b>MasterCare For Pet &mdash; Quan tri (${escapeHtml(user.display_name)} &middot; ${escapeHtml(user.role)})</b>
-<button onclick="logout()">Dang xuat</button></header>
+<header>
+  <div class="hdr-left"><b>MasterCare For Pet &mdash; Quản trị (${escapeHtml(user.display_name)} &middot; ${escapeHtml(user.role)})</b></div>
+  <div class="hdr-actions">
+    <a class="hdr-link" href="/" target="_blank">Xem trang web &nearr;</a>
+    <button onclick="logout()">Đăng xuất</button>
+  </div>
+</header>
 <div class="wrap">
   <div class="tabs">
-    <button class="tab-btn active" onclick="showTab(0)">Viet bai moi</button>
-    <button class="tab-btn" onclick="showTab(1)">Bai viet &amp; Nhap</button>
-    <button class="tab-btn" onclick="showTab(${statsTabIndex})">Thong ke Zalo/Shopee</button>
-    <button class="tab-btn" onclick="showTab(${leadsTabIndex})">Khach dang ky</button>
-    ${isAdmin ? `<button class="tab-btn" onclick="showTab(${usersTabIndex})">Quan ly nhan vien</button>` : ""}
-    <button class="tab-btn" onclick="showTab(${pwTabIndex})">Doi mat khau</button>
+    <button class="tab-btn active" onclick="showTab(0)">Viết bài mới</button>
+    <button class="tab-btn" onclick="showTab(1)">Bài viết &amp; Nháp</button>
+    <button class="tab-btn" onclick="showTab(${statsTabIndex})">Thống kê Zalo / Shopee</button>
+    <button class="tab-btn" onclick="showTab(${leadsTabIndex})">Khách đăng ký</button>
+    ${isAdmin ? `<button class="tab-btn" onclick="showTab(${usersTabIndex})">Quản lý nhân viên</button>` : ""}
+    <button class="tab-btn" onclick="showTab(${pwTabIndex})">Đổi mật khẩu</button>
   </div>
 
   <div class="panel active" id="p0">
-    <div id="editBanner" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:10px;color:#1e40af;"></div>
-    <label>Tieu de bai viet</label><input id="title">
-    <label>Chuyen muc</label>
+    <div id="editBanner" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;padding:9px 12px;border-radius:8px;font-size:12.5px;margin-bottom:10px;color:#1e40af;font-weight:600;"></div>
+    <label>Tiêu đề bài viết</label><input id="title" placeholder="Nhập tiêu đề bài viết...">
+    <label>Chuyên mục</label>
     <select id="category">
-      <option value="Tin tức">Tin tuc</option>
-      <option value="Kiến thức về thú cưng">Kien thuc ve thu cung</option>
-      <option value="Bí quyết chăm sóc">Bi quyet cham soc</option>
+      <option value="Tin tức">Tin tức</option>
+      <option value="Kiến thức về thú cưng">Kiến thức về thú cưng</option>
+      <option value="Bí quyết chăm sóc">Bí quyết chăm sóc</option>
     </select>
-    <label>Noi dung</label>
+    <label>Nội dung</label>
     <div class="toolbar">
       <button type="button" onclick="fmt('bold')"><b>B</b></button>
       <button type="button" onclick="fmt('italic')"><i>I</i></button>
       <button type="button" onclick="fmt('formatBlock','H2')">H2</button>
       <button type="button" onclick="fmt('formatBlock','H3')">H3</button>
-      <button type="button" onclick="fmt('insertUnorderedList')">&bull; List</button>
-      <button type="button" onclick="fmt('insertOrderedList')">1. List</button>
-      <button type="button" onclick="triggerUpload()">Tai anh len</button>
-      <button type="button" onclick="insertImgUrl()">Anh (URL)</button>
-      <button type="button" onclick="insertLink()">Link</button>
+      <button type="button" onclick="fmt('insertUnorderedList')">&bull; Danh sách</button>
+      <button type="button" onclick="fmt('insertOrderedList')">1. Danh sách</button>
+      <button type="button" onclick="triggerUpload()">Tải ảnh lên</button>
+      <button type="button" onclick="insertImgUrl()">Ảnh (URL)</button>
+      <button type="button" onclick="insertLink()">Chèn link</button>
       <input type="file" id="imgFileInput" accept="image/*" style="display:none">
     </div>
-    <div class="editor" id="editor" contenteditable="true"><p>Noi dung bai viet...</p></div>
-    <div>
-      <button class="btn btn-primary" id="submitPostBtn" onclick="submitPost('published')">Dang bai ngay</button>
-      <button class="btn btn-secondary" id="saveDraftBtn" onclick="submitPost('draft')">Luu nhap</button>
-      <button class="btn btn-outline" type="button" onclick="previewPost()">Xem truoc</button>
-      <button class="btn btn-secondary" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">Huy sua</button>
+    <div class="editor" id="editor" contenteditable="true"><p>Nội dung bài viết...</p></div>
+    <div class="actions-row">
+      <button class="btn btn-primary" id="submitPostBtn" onclick="submitPost('published')">Đăng bài ngay</button>
+      <button class="btn btn-secondary" id="saveDraftBtn" onclick="submitPost('draft')">Lưu nháp</button>
+      <button class="btn btn-outline" type="button" onclick="previewPost()">Xem trước</button>
+      <button class="btn btn-secondary" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">Hủy sửa</button>
     </div>
     <form id="previewForm" method="POST" action="/quan-tri/preview" target="_blank" style="display:none;">
       <input type="hidden" name="title" id="pvTitle">
@@ -230,38 +279,38 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
   </div>
 
   <div class="panel" id="p1">
-    <table id="postsTable"><tr><th>Tieu de</th><th>Chuyen muc</th><th>Trang thai</th><th>Tac gia</th><th>Ngay</th><th></th></tr></table>
+    <div class="table-wrap"><table id="postsTable"><tr><th>Tiêu đề</th><th>Chuyên mục</th><th>Trạng thái</th><th>Tác giả</th><th>Ngày</th><th></th></tr></table></div>
   </div>
 
   <div class="panel" id="p${statsTabIndex}">
     <div class="kpi-row" id="statsKpis"></div>
-    <h3 style="font-size:14px;margin:14px 0 6px;">Top san pham duoc bam (30 ngay)</h3>
-    <table id="statsTable"><tr><th>San pham</th><th>Zalo</th><th>Shopee</th><th>Tong</th></tr></table>
+    <h3 style="font-size:14px;margin:14px 0 6px;">Top sản phẩm được bấm (30 ngày)</h3>
+    <div class="table-wrap"><table id="statsTable"><tr><th>Sản phẩm</th><th>Zalo</th><th>Shopee</th><th>Tổng</th></tr></table></div>
   </div>
 
   <div class="panel" id="p${leadsTabIndex}">
-    <h3 style="font-size:14px;margin:0 0 8px;">Danh sach khach hang / dai ly dang ky tu van</h3>
-    <table id="leadsTable"><tr><th>Ho ten</th><th>SDT</th><th>San pham / Dia chi</th><th>Nguon</th><th>Trang thai</th><th>Ngay</th><th></th></tr></table>
+    <h3 style="font-size:14px;margin:0 0 8px;">Danh sách khách hàng / đại lý đăng ký tư vấn</h3>
+    <div class="table-wrap"><table id="leadsTable"><tr><th>Họ tên</th><th>SĐT</th><th>Sản phẩm / Địa chỉ</th><th>Nguồn</th><th>Trạng thái</th><th>Ngày</th><th></th></tr></table></div>
   </div>
 
   ${
     isAdmin
       ? `<div class="panel" id="p${usersTabIndex}">
-    <label>Ten dang nhap</label><input id="newUsername">
-    <label>Mat khau</label><input id="newPassword" type="password">
-    <label>Ho ten hien thi</label><input id="newDisplay">
-    <button class="btn btn-primary" onclick="createUser()">+ Tao tai khoan</button>
+    <label>Tên đăng nhập</label><input id="newUsername">
+    <label>Mật khẩu</label><input id="newPassword" type="password">
+    <label>Họ tên hiển thị</label><input id="newDisplay">
+    <div class="actions-row"><button class="btn btn-primary" onclick="createUser()">+ Tạo tài khoản</button></div>
     <div class="msg" id="userMsg"></div>
-    <table id="usersTable"><tr><th>Tai khoan</th><th>Ho ten</th><th>Vai tro</th><th></th></tr></table>
+    <div class="table-wrap"><table id="usersTable"><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th></th></tr></table></div>
   </div>`
       : ""
   }
 
   <div class="panel" id="p${pwTabIndex}">
-    <label>Mat khau hien tai</label><input id="curPassword" type="password">
-    <label>Mat khau moi</label><input id="newPasswordSelf" type="password">
-    <label>Nhap lai mat khau moi</label><input id="newPasswordSelf2" type="password">
-    <button class="btn btn-primary" onclick="changePassword()">Doi mat khau</button>
+    <label>Mật khẩu hiện tại</label><input id="curPassword" type="password">
+    <label>Mật khẩu mới</label><input id="newPasswordSelf" type="password">
+    <label>Nhập lại mật khẩu mới</label><input id="newPasswordSelf2" type="password">
+    <div class="actions-row"><button class="btn btn-primary" onclick="changePassword()">Đổi mật khẩu</button></div>
     <div class="msg" id="pwMsg"></div>
   </div>
 </div>
@@ -280,8 +329,8 @@ function showTab(i){
   if(USERS_TAB>=0 && i===USERS_TAB) loadUsers();
 }
 function fmt(cmd, val){ document.getElementById('editor').focus(); document.execCommand(cmd, false, val); }
-function insertImgUrl(){ const url = prompt('Dan URL anh:'); if(url) fmt('insertImage', url); }
-function insertLink(){ const url = prompt('Link URL:'); if(url) fmt('createLink', url); }
+function insertImgUrl(){ const url = prompt('Dán URL ảnh:'); if(url) fmt('insertImage', url); }
+function insertLink(){ const url = prompt('Nhập đường dẫn (URL):'); if(url) fmt('createLink', url); }
 function triggerUpload(){ document.getElementById('imgFileInput').click(); }
 
 document.getElementById('imgFileInput').addEventListener('change', async function(e){
@@ -290,7 +339,7 @@ document.getElementById('imgFileInput').addEventListener('change', async functio
   if(!file) return;
   const msg = document.getElementById('postMsg');
   msg.style.color = '#1e40af';
-  msg.textContent = 'Dang nen va tai anh len...';
+  msg.textContent = 'Đang nén và tải ảnh lên...';
   try {
     const data = await compressToWebP(file, 1200, 0.82);
     const r = await fetch('/api/upload', {
@@ -302,14 +351,14 @@ document.getElementById('imgFileInput').addEventListener('change', async functio
     if(r.ok && d.url){
       fmt('insertImage', d.url);
       msg.style.color = '#15803d';
-      msg.textContent = 'Da chen anh (' + d.storage + '): ' + d.url;
+      msg.textContent = 'Đã chèn ảnh (' + d.storage + '): ' + d.url;
     } else {
       msg.style.color = '#b91c1c';
-      msg.textContent = d.error || 'Loi upload anh';
+      msg.textContent = d.error || 'Lỗi tải ảnh lên';
     }
   } catch (err) {
     msg.style.color = '#b91c1c';
-    msg.textContent = 'Khong doc duoc file anh';
+    msg.textContent = 'Không đọc được file ảnh';
   }
 });
 
@@ -341,7 +390,7 @@ function compressToWebP(file, maxW, quality){
 async function logout(){ await fetch('/api/logout', {method:'POST'}); location.href='/quan-tri'; }
 
 function previewPost(){
-  const title = document.getElementById('title').value.trim() || '(Chua dat tieu de)';
+  const title = document.getElementById('title').value.trim() || '(Chưa đặt tiêu đề)';
   const category = document.getElementById('category').value;
   const content_html = document.getElementById('editor').innerHTML;
   document.getElementById('pvTitle').value = title;
@@ -354,14 +403,14 @@ function cancelEdit(){
   editingId = null;
   document.getElementById('editBanner').style.display='none';
   document.getElementById('cancelEditBtn').style.display='none';
-  document.getElementById('submitPostBtn').textContent='Dang bai ngay';
+  document.getElementById('submitPostBtn').textContent='Đăng bài ngay';
   document.getElementById('title').value='';
   document.getElementById('editor').innerHTML='<p></p>';
 }
 
 async function editPost(id){
   const r = await fetch('/api/posts/' + id);
-  if(!r.ok){ alert('Khong tai duoc bai viet'); return; }
+  if(!r.ok){ alert('Không tải được bài viết'); return; }
   const p = await r.json();
   editingId = p.id;
   document.getElementById('title').value = p.title || '';
@@ -371,9 +420,9 @@ async function editPost(id){
   }
   document.getElementById('editor').innerHTML = p.content_html || '';
   const b = document.getElementById('editBanner');
-  b.textContent = 'Dang sua ' + (p.status === 'draft' ? 'nhap' : 'bai') + ' #' + p.id + ': ' + p.title;
+  b.textContent = 'Đang sửa ' + (p.status === 'draft' ? 'bản nháp' : 'bài viết') + ' #' + p.id + ': ' + p.title;
   b.style.display = 'block';
-  document.getElementById('submitPostBtn').textContent = p.status === 'draft' ? 'Xuat ban bai nay' : 'Luu cap nhat';
+  document.getElementById('submitPostBtn').textContent = p.status === 'draft' ? 'Xuất bản bài này' : 'Lưu cập nhật';
   document.getElementById('cancelEditBtn').style.display = 'inline-block';
   showTab(0);
 }
@@ -384,7 +433,7 @@ async function submitPost(status){
   const category = document.getElementById('category').value;
   const content_html = document.getElementById('editor').innerHTML;
   const msg = document.getElementById('postMsg');
-  if(!title){ alert('Nhap tieu de'); return; }
+  if(!title){ alert('Vui lòng nhập tiêu đề bài viết'); return; }
   const method = editingId ? 'PUT' : 'POST';
   const endpoint = editingId ? '/api/posts/' + editingId : '/api/posts';
   const r = await fetch(endpoint, { method, headers:{'Content-Type':'application/json'},
@@ -393,31 +442,31 @@ async function submitPost(status){
   if(r.ok){
     msg.style.color='#15803d';
     msg.innerHTML = '';
-    const txt = document.createTextNode((targetStatus === 'draft' ? 'Da luu nhap: ' : 'Da dang bai: ') + d.slug + ' ');
+    const txt = document.createTextNode((targetStatus === 'draft' ? 'Đã lưu nháp: ' : 'Đã đăng bài: ') + d.slug + ' ');
     const link = document.createElement('a');
     link.href = '/bai-viet/' + d.slug;
     link.target = '_blank';
-    link.textContent = targetStatus === 'draft' ? '(Xem truoc nhap)' : '(Mo bai viet)';
+    link.textContent = targetStatus === 'draft' ? '(Xem trước nháp)' : '(Mở bài viết)';
     msg.append(txt, link);
     if(targetStatus === 'draft'){
       editingId = d.id || editingId;
       const b = document.getElementById('editBanner');
-      b.textContent = 'Dang sua nhap #' + editingId + ': ' + title;
+      b.textContent = 'Đang sửa bản nháp #' + editingId + ': ' + title;
       b.style.display = 'block';
-      document.getElementById('submitPostBtn').textContent = 'Xuat ban bai nay';
+      document.getElementById('submitPostBtn').textContent = 'Xuất bản bài này';
       document.getElementById('cancelEditBtn').style.display = 'inline-block';
     } else {
       cancelEdit();
     }
   } else {
     msg.style.color='#b91c1c';
-    msg.textContent = d.error || 'Loi';
+    msg.textContent = d.error || 'Có lỗi xảy ra';
   }
 }
 
 async function publishPost(id){
   const r = await fetch('/api/posts/' + id + '/publish', { method:'POST' });
-  if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Khong xuat ban duoc'); }
+  if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Không xuất bản được'); }
   loadPosts();
 }
 
@@ -425,7 +474,7 @@ async function loadPosts(){
   const r = await fetch('/api/posts?include_drafts=1');
   const items = await r.json();
   const tbl = document.getElementById('postsTable');
-  tbl.innerHTML = '<tr><th>Tieu de</th><th>Chuyen muc</th><th>Trang thai</th><th>Tac gia</th><th>Ngay</th><th></th></tr>';
+  tbl.innerHTML = '<tr><th>Tiêu đề</th><th>Chuyên mục</th><th>Trạng thái</th><th>Tác giả</th><th>Ngày</th><th></th></tr>';
   items.forEach(p => {
     const tr = document.createElement('tr');
     const td1 = document.createElement('td');
@@ -439,26 +488,26 @@ async function loadPosts(){
     const sp = document.createElement('span');
     const isDraft = p.status === 'draft';
     sp.className = 'badge ' + (isDraft ? 'badge-draft' : 'badge-pub');
-    sp.textContent = isDraft ? 'Nhap' : 'Da dang';
+    sp.textContent = isDraft ? 'Nháp' : 'Đã đăng';
     tdSt.appendChild(sp);
     const td2 = document.createElement('td'); td2.textContent = p.author_name || '';
     const td3 = document.createElement('td'); td3.textContent = p.created_at || '';
     const td4 = document.createElement('td');
     const viewA = document.createElement('a');
     viewA.className = 'act'; viewA.href = '/bai-viet/' + p.slug; viewA.target = '_blank';
-    viewA.textContent = isDraft ? 'Xem truoc' : 'Xem';
+    viewA.textContent = isDraft ? 'Xem trước' : 'Xem';
     const editA = document.createElement('a');
-    editA.className = 'act'; editA.textContent = 'Sua';
+    editA.className = 'act'; editA.textContent = 'Sửa';
     editA.onclick = function(){ editPost(p.id); };
     td4.append(viewA, editA);
     if(isDraft){
       const pubA = document.createElement('a');
-      pubA.className = 'act'; pubA.style.color = '#15803d'; pubA.textContent = 'Xuat ban';
+      pubA.className = 'act'; pubA.style.color = '#15803d'; pubA.textContent = 'Xuất bản';
       pubA.onclick = function(){ publishPost(p.id); };
       td4.appendChild(pubA);
     }
     const delA = document.createElement('a');
-    delA.className = 'del'; delA.textContent = 'Xoa';
+    delA.className = 'del'; delA.textContent = 'Xóa';
     delA.onclick = function(){ delPost(p.id); };
     td4.appendChild(delA);
     tr.append(td1, tdCat, tdSt, td2, td3, td4);
@@ -467,9 +516,9 @@ async function loadPosts(){
 }
 
 async function delPost(id){
-  if(!confirm('Xoa bai nay?')) return;
+  if(!confirm('Xóa bài viết này?')) return;
   const r = await fetch('/api/posts/'+id, {method:'DELETE'});
-  if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Khong xoa duoc'); }
+  if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Không xóa được'); }
   loadPosts();
 }
 
@@ -480,10 +529,10 @@ async function loadStats(){
   const box = document.getElementById('statsKpis');
   box.innerHTML = '';
   [
-    ['Zalo (7 ngay)', d.zalo_7d],
-    ['Shopee (7 ngay)', d.shopee_7d],
-    ['Zalo (30 ngay)', d.zalo_30d],
-    ['Shopee (30 ngay)', d.shopee_30d]
+    ['Zalo (7 ngày)', d.zalo_7d],
+    ['Shopee (7 ngày)', d.shopee_7d],
+    ['Zalo (30 ngày)', d.zalo_30d],
+    ['Shopee (30 ngày)', d.shopee_30d]
   ].forEach(function(item){
     const div = document.createElement('div'); div.className='kpi';
     const lbl = document.createElement('div'); lbl.className='lbl'; lbl.textContent=item[0];
@@ -491,7 +540,7 @@ async function loadStats(){
     div.append(lbl, val); box.appendChild(div);
   });
   const tbl = document.getElementById('statsTable');
-  tbl.innerHTML = '<tr><th>San pham</th><th>Zalo</th><th>Shopee</th><th>Tong</th></tr>';
+  tbl.innerHTML = '<tr><th>Sản phẩm</th><th>Zalo</th><th>Shopee</th><th>Tổng</th></tr>';
   (d.top_products || []).forEach(function(row){
     const tr = document.createElement('tr');
     ['product_name','zalo_cnt','shopee_cnt','total_cnt'].forEach(function(k){
@@ -508,11 +557,11 @@ async function loadLeads(){
   if(!r.ok) return;
   const rows = await r.json();
   const tbl = document.getElementById('leadsTable');
-  tbl.innerHTML = '<tr><th>Ho ten</th><th>SDT</th><th>San pham / Dia chi</th><th>Nguon</th><th>Trang thai</th><th>Ngay</th><th></th></tr>';
+  tbl.innerHTML = '<tr><th>Họ tên</th><th>SĐT</th><th>Sản phẩm / Địa chỉ</th><th>Nguồn</th><th>Trạng thái</th><th>Ngày</th><th></th></tr>';
   rows.forEach(function(it){
     const tr = document.createElement('tr');
     const detail = [it.product_name ? (it.product_name + ' x' + (it.quantity || 1)) : '', it.address || ''].filter(Boolean).join(' - ');
-    [it.name, it.phone, detail, it.source_page, it.status === 'contacted' ? 'Da lien he' : 'Moi', it.created_at].forEach(function(val){
+    [it.name, it.phone, detail, it.source_page, it.status === 'contacted' ? 'Đã liên hệ' : 'Mới', it.created_at].forEach(function(val){
       const td = document.createElement('td');
       td.textContent = val || '';
       tr.appendChild(td);
@@ -520,7 +569,7 @@ async function loadLeads(){
     const tdAct = document.createElement('td');
     const a = document.createElement('a');
     a.className = 'act';
-    a.textContent = it.status === 'contacted' ? 'Mo lai' : 'Da lien he';
+    a.textContent = it.status === 'contacted' ? 'Mở lại' : 'Đã liên hệ';
     a.onclick = async function(){ await fetch('/api/leads/' + it.id + '/toggle', {method:'POST'}); loadLeads(); };
     tdAct.appendChild(a);
     tr.appendChild(tdAct);
@@ -536,15 +585,15 @@ async function createUser(){
     body: JSON.stringify({ username, password, display_name }) });
   const d = await r.json();
   const el = document.getElementById('userMsg');
-  if(r.ok){ el.style.color='#15803d'; el.textContent='Da tao tai khoan '+username; loadUsers(); }
-  else { el.style.color='#b91c1c'; el.textContent = d.error || 'Loi'; }
+  if(r.ok){ el.style.color='#15803d'; el.textContent='Đã tạo tài khoản '+username; loadUsers(); }
+  else { el.style.color='#b91c1c'; el.textContent = d.error || 'Lỗi'; }
 }
 
 async function loadUsers(){
   const r = await fetch('/api/users');
   const items = await r.json();
   const tbl = document.getElementById('usersTable');
-  tbl.innerHTML = '<tr><th>Tai khoan</th><th>Ho ten</th><th>Vai tro</th><th></th></tr>';
+  tbl.innerHTML = '<tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th></th></tr>';
   items.forEach(u => {
     const tr = document.createElement('tr');
     const t1 = document.createElement('td'); t1.textContent = u.username;
@@ -557,7 +606,7 @@ async function loadUsers(){
     const t4 = document.createElement('td');
     if(u.role !== 'admin'){
       const a = document.createElement('a');
-      a.className='del'; a.textContent = u.active ? 'Khoa' : 'Mo khoa';
+      a.className='del'; a.textContent = u.active ? 'Khóa' : 'Mở khóa';
       a.onclick = function(){ toggleUser(u.id); };
       t4.appendChild(a);
     }
@@ -576,16 +625,16 @@ async function changePassword(){
   const new_password = document.getElementById('newPasswordSelf').value;
   const new_password2 = document.getElementById('newPasswordSelf2').value;
   const el = document.getElementById('pwMsg');
-  if(!current_password || !new_password){ el.style.color='#b91c1c'; el.textContent='Nhap day du mat khau'; return; }
-  if(new_password !== new_password2){ el.style.color='#b91c1c'; el.textContent='Mat khau moi nhap lai khong khop'; return; }
+  if(!current_password || !new_password){ el.style.color='#b91c1c'; el.textContent='Nhập đầy đủ mật khẩu'; return; }
+  if(new_password !== new_password2){ el.style.color='#b91c1c'; el.textContent='Mật khẩu mới nhập lại không khớp'; return; }
   const r = await fetch('/api/change-password', { method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ current_password, new_password }) });
   const d = await r.json();
   if(r.ok){
-    el.style.color='#15803d'; el.textContent='Da doi mat khau thanh cong';
+    el.style.color='#15803d'; el.textContent='Đã đổi mật khẩu thành công';
     document.getElementById('curPassword').value=''; document.getElementById('newPasswordSelf').value=''; document.getElementById('newPasswordSelf2').value='';
   } else {
-    el.style.color='#b91c1c'; el.textContent = d.error || 'Loi';
+    el.style.color='#b91c1c'; el.textContent = d.error || 'Lỗi';
   }
 }
 </script>

@@ -74,8 +74,7 @@ img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
 /*# sourceURL=flatsome-main-inline-css */
 </style>
 <link rel='stylesheet' id='flatsome-style-css' href='./assets/css/style.css' media='all' />
-<link rel='stylesheet' id='header-fix-css' href='./assets/css/header-fix.css' media='all' />
-<link rel='stylesheet' id='flatsome-googlefonts-css' href='//fonts.googleapis.com/css?family=:regular,,,,&#038;display=auto&#038;ver=3.9' media='all' />
+<link rel='stylesheet' id='header-fix-css' href='./assets/css/header-fix.css?v=20261128c' media='all' />
 <script id="jquery-core-js" src="./assets/js/jquery.min.js"></script>
 <script id="jquery-migrate-js" src="./assets/js/jquery-migrate.min.js"></script>
 <link rel="https://api.w.org/" href="./tin-tuc.html" /><link rel="alternate" title="JSON" type="application/json" href="./tin-tuc.html" /><link rel="EditURI" type="application/rsd+xml" title="RSD" href="./tin-tuc.html" />
@@ -1203,7 +1202,7 @@ form.checkout_coupon.woocommerce-form-coupon button {
 </form>
 </div>	</div>
 </li>
-<li><a class="element-error tooltip" title="WooCommerce needed">-</a></li>            </ul>
+</ul>
           </div>
 
           <!-- Mobile Right Elements -->
@@ -2682,7 +2681,7 @@ form.checkout_coupon.woocommerce-form-coupon button {
 				<div class="col-inner" style="background-color:rgb(255, 255, 255);" >
 			
 			
-<h2>KHÁCH HÀNG PHẢN HỒI</h2>
+<h2>FEEDBACK TỪ KHÁCH HÀNG</h2>
 <div class="slider-wrapper relative" id="slider-1320546489" >
     <div class="slider slider-nav-dots-square slider-nav-circle slider-nav-large slider-nav-dark slider-nav-outside slider-style-normal slider-show-nav"
         data-flickity-options='{
@@ -3534,44 +3533,6 @@ if (mobileMenuBtn && mobileMenuDrawer) {
     });
 }
 </script>
-<script>
-// HOME CATEGORY TABS SWITCH SCRIPT
-const homeTabBtns = document.querySelectorAll('.home-tab-btn');
-const secTuoi = document.getElementById('section-thuc-an-tuoi');
-const secKho = document.getElementById('section-thuc-an-say-kho');
-const secMyPham = document.getElementById('section-my-pham');
-const secAll = document.getElementById('section-tat-ca-san-pham');
-
-const allSections = [secTuoi, secKho, secMyPham, secAll];
-
-homeTabBtns.forEach(btn => {
-    btn.addEventListener('click', function(e) {
-        e.preventDefault();
-        homeTabBtns.forEach(b => {
-            b.style.background = '#fff';
-            b.style.color = '#444';
-            b.style.border = '1px solid #ddd';
-            b.classList.remove('active');
-        });
-        this.style.background = '#1c3d5a';
-        this.style.color = '#fff';
-        this.style.border = 'none';
-        this.classList.add('active');
-        
-        const target = this.getAttribute('data-target');
-        
-        if (target === 'all') {
-            allSections.forEach(s => { if(s) s.style.display = 'block'; });
-        } else {
-            allSections.forEach(s => { if(s) s.style.display = 'none'; });
-            if (target === 'thuc-an-tuoi' && secTuoi) secTuoi.style.display = 'block';
-            if (target === 'thuc-an-say-kho' && secKho) secKho.style.display = 'block';
-            if (target === 'my-pham' && secMyPham) secMyPham.style.display = 'block';
-        }
-    });
-});
-</script>
-
-<script src="./assets/js/site-cta.js"></script>
+<script src="./assets/js/site-cta.js?v=20261128c"></script>
 </body>
 </html>
