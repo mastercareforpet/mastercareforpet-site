@@ -137,8 +137,9 @@ document.getElementById('f').addEventListener('submit', async (e) => {
 function dashboardPage(user) {
   const isAdmin = user.role === "admin";
   const statsTabIndex = 2;
-  const usersTabIndex = isAdmin ? 3 : -1;
-  const pwTabIndex = isAdmin ? 4 : 3;
+  const leadsTabIndex = 3;
+  const usersTabIndex = isAdmin ? 4 : -1;
+  const pwTabIndex = isAdmin ? 5 : 4;
   return `<!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><title>Quan tri - MasterCare For Pet</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -183,6 +184,7 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
     <button class="tab-btn active" onclick="showTab(0)">Viet bai moi</button>
     <button class="tab-btn" onclick="showTab(1)">Bai da dang</button>
     <button class="tab-btn" onclick="showTab(${statsTabIndex})">Thong ke Zalo/Shopee</button>
+    <button class="tab-btn" onclick="showTab(${leadsTabIndex})">Khach dang ky</button>
     ${isAdmin ? `<button class="tab-btn" onclick="showTab(${usersTabIndex})">Quan ly nhan vien</button>` : ""}
     <button class="tab-btn" onclick="showTab(${pwTabIndex})">Doi mat khau</button>
   </div>
@@ -227,6 +229,11 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
     <table id="statsTable"><tr><th>San pham</th><th>Zalo</th><th>Shopee</th><th>Tong</th></tr></table>
   </div>
 
+  <div class="panel" id="p${leadsTabIndex}">
+    <h3 style="font-size:14px;margin:0 0 8px;">Danh sach khach hang / dai ly dang ky tu van</h3>
+    <table id="leadsTable"><tr><th>Ho ten</th><th>SDT</th><th>San pham / Dia chi</th><th>Nguon</th><th>Trang thai</th><th>Ngay</th><th></th></tr></table>
+  </div>
+
   ${
     isAdmin
       ? `<div class="panel" id="p${usersTabIndex}">
@@ -252,12 +259,14 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
 var editingId = null;
 var USERS_TAB = ${usersTabIndex};
 var STATS_TAB = ${statsTabIndex};
+var LEADS_TAB = ${leadsTabIndex};
 
 function showTab(i){
   document.querySelectorAll('.panel').forEach((p,idx)=>p.classList.toggle('active', idx===i));
   document.querySelectorAll('.tab-btn').forEach((b,idx)=>b.classList.toggle('active', idx===i));
   if(i===1) loadPosts();
   if(i===STATS_TAB) loadStats();
+  if(i===LEADS_TAB) loadLeads();
   if(USERS_TAB>=0 && i===USERS_TAB) loadUsers();
 }
 function fmt(cmd, val){ document.getElementById('editor').focus(); document.execCommand(cmd, false, val); }
@@ -432,6 +441,31 @@ async function loadStats(){
       td.textContent = row[k] == null ? '' : String(row[k]);
       tr.appendChild(td);
     });
+    tbl.appendChild(tr);
+  });
+}
+
+async function loadLeads(){
+  const r = await fetch('/api/leads');
+  if(!r.ok) return;
+  const rows = await r.json();
+  const tbl = document.getElementById('leadsTable');
+  tbl.innerHTML = '<tr><th>Ho ten</th><th>SDT</th><th>San pham / Dia chi</th><th>Nguon</th><th>Trang thai</th><th>Ngay</th><th></th></tr>';
+  rows.forEach(function(it){
+    const tr = document.createElement('tr');
+    const detail = [it.product_name ? (it.product_name + ' x' + (it.quantity || 1)) : '', it.address || ''].filter(Boolean).join(' - ');
+    [it.name, it.phone, detail, it.source_page, it.status === 'contacted' ? 'Da lien he' : 'Moi', it.created_at].forEach(function(val){
+      const td = document.createElement('td');
+      td.textContent = val || '';
+      tr.appendChild(td);
+    });
+    const tdAct = document.createElement('td');
+    const a = document.createElement('a');
+    a.className = 'act';
+    a.textContent = it.status === 'contacted' ? 'Mo lai' : 'Da lien he';
+    a.onclick = async function(){ await fetch('/api/leads/' + it.id + '/toggle', {method:'POST'}); loadLeads(); };
+    tdAct.appendChild(a);
+    tr.appendChild(tdAct);
     tbl.appendChild(tr);
   });
 }
@@ -765,6 +799,49 @@ export default {
         shopee_30d: summary30?.shopee_30d || 0,
         top_products: top.results || [],
       });
+    }
+
+    // ---- API: Customer / Dealer Leads (from LadiPage forms) ----
+    if (path === "/api/leads" && req.method === "POST") {
+      try {
+        const body = await req.json();
+        const name = String(body.name || "").trim().slice(0, 120);
+        const phone = String(body.phone || "").trim().slice(0, 40);
+        if (!name || !phone) return json({ error: "Vui long nhap Ho ten va So dien thoai" }, 400);
+        const address = String(body.address || "").trim().slice(0, 240);
+        const productName = String(body.product_name || "").trim().slice(0, 180);
+        const quantity = Math.max(1, Math.min(999, parseInt(body.quantity, 10) || 1));
+        const sourcePage = String(body.source_page || "").trim().slice(0, 120);
+        await env.DB.prepare(
+          "INSERT INTO leads (name, phone, address, product_name, quantity, source_page) VALUES (?, ?, ?, ?, ?, ?)"
+        )
+          .bind(name, phone, address, productName, quantity, sourcePage)
+          .run();
+        return json({ ok: true });
+      } catch (_) {
+        return json({ error: "Du lieu khong hop le" }, 400);
+      }
+    }
+
+    if (path === "/api/leads" && req.method === "GET") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const rows = await env.DB.prepare(
+        "SELECT id, name, phone, address, product_name, quantity, source_page, status, created_at FROM leads ORDER BY created_at DESC LIMIT 100"
+      ).all();
+      return json(rows.results || []);
+    }
+
+    const leadToggleMatch = path.match(/^\/api\/leads\/(\d+)\/toggle$/);
+    if (leadToggleMatch && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const leadId = Number(leadToggleMatch[1]);
+      const row = await env.DB.prepare("SELECT status FROM leads WHERE id = ?").bind(leadId).first();
+      if (!row) return json({ error: "Khong tim thay" }, 404);
+      const nextStatus = row.status === "contacted" ? "new" : "contacted";
+      await env.DB.prepare("UPDATE leads SET status = ? WHERE id = ?").bind(nextStatus, leadId).run();
+      return json({ ok: true, status: nextStatus });
     }
 
     // ---- Render dynamic post with shared Flatsome shell ----

@@ -112,11 +112,11 @@ def main():
             },
             {
                 "layer": "cms-worker",
-                "desc": "cms/src/index.js + seo-routes.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/bai-viet/:slug (shared Flatsome shell),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes.",
+                "desc": "cms/src/index.js + seo-routes.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/bai-viet/:slug (shared Flatsome shell),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes.",
             },
             {
                 "layer": "d1-database",
-                "desc": "D1 database mastercareforpet-cms: tables users (sha256 password hash, role admin/staff), posts, sessions, media, cta_clicks.",
+                "desc": "D1 database mastercareforpet-cms: tables users (sha256 password hash, role admin/staff), posts, sessions, media, cta_clicks, leads.",
             },
         ],
         "guided_tour": [

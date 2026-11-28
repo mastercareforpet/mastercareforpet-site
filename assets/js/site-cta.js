@@ -223,4 +223,65 @@
       openSearch(inp ? inp.value : "");
     }
   }, true);
+
+  // 3. Capture LadiPage consultation/order forms (dai-ly.html, xit-ve-ran.html) into D1 /api/leads
+  function submitLadiForm(form) {
+    if (!form) return;
+    var nameEl = form.querySelector('input[name="name"]');
+    var phoneEl = form.querySelector('input[name="phone"]');
+    var addrEl = form.querySelector('input[name="address"]');
+    var qtyEl = form.querySelector('input[name="quantity"]');
+    var prodEl = form.querySelector('select[name="form_item23"], select');
+    var name = nameEl ? nameEl.value.trim() : "";
+    var phone = phoneEl ? phoneEl.value.trim() : "";
+    if (!name || !phone) {
+      showToast("Vui lòng nhập đầy đủ Họ tên và Số điện thoại!");
+      if (!name && nameEl) nameEl.focus();
+      else if (phoneEl) phoneEl.focus();
+      return;
+    }
+    var payload = {
+      name: name,
+      phone: phone,
+      address: addrEl ? addrEl.value.trim() : "",
+      product_name: prodEl ? (prodEl.value || "") : "",
+      quantity: qtyEl && qtyEl.value ? parseInt(qtyEl.value, 10) || 1 : 1,
+      source_page: location.pathname
+    };
+    fetch("/api/leads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          showToast("Đã ghi nhận thông tin! MasterCare sẽ liên hệ lại ngay.");
+          form.reset();
+        } else {
+          showToast((d && d.error) || "Không gửi được, vui lòng nhắn Zalo 0776552555.");
+        }
+      })
+      .catch(function () {
+        showToast("Lỗi kết nối — anh/chị nhắn trực tiếp Zalo 0776552555 giúp shop nhé.");
+      });
+  }
+
+  document.addEventListener("click", function (e) {
+    var ladiBtn = e.target.closest("form.ladi-form .ladi-button, form.ladi-form button[type='submit']");
+    if (ladiBtn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      submitLadiForm(ladiBtn.closest("form.ladi-form"));
+    }
+  }, true);
+
+  document.addEventListener("submit", function (e) {
+    var ladiForm = e.target.closest("form.ladi-form");
+    if (ladiForm) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      submitLadiForm(ladiForm);
+    }
+  }, true);
 })();
