@@ -3,5 +3,6 @@ cms/.wrangler/
 .codegraph/
 .ai/scratch/
 .archify/
+.ai/checkpoints/diagrams/*.json
 __pycache__/
 .pytest_cache/
