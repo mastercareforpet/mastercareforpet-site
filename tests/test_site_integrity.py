@@ -97,3 +97,21 @@ def test_no_shopee_links_in_product_cards_or_pages():
         assert main_m, f"Missing <main> in {p.name}"
         assert "shopee.vn" not in main_m.group(0), f"Unexpected shopee.vn link inside {p.name}"
         assert "btn-quick-order" in main_m.group(0), f"Missing Zalo order button in {p.name}"
+
+
+def test_25_static_posts_have_unique_content():
+    titles = set()
+    for p in POST_HTMLS:
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+        assert 'id="post-3521"' not in txt, f"Legacy cloned post-3521 stub found in {p.name}"
+        assert "mc-article-card" in txt, f"Missing mc-article-card layout in {p.name}"
+        m_h1 = re.search(r'<h1 class="mc-article-title">(.*?)</h1>', txt, re.S)
+        assert m_h1, f"Missing mc-article-title in {p.name}"
+        h1_text = m_h1.group(1).strip()
+        assert "Thương Hiệu Chăm Sóc Thú Cưng" not in h1_text, f"Cloned H1 in {p.name}"
+        titles.add(h1_text)
+    assert len(titles) == 25, f"Expected 25 unique post H1s, got {len(titles)}"
+    for hub in ("tin-tuc.html", "kien-thuc-ve-thu-cung.html", "bi-quyet-cham-soc.html"):
+        htxt = (ROOT / hub).read_text(encoding="utf-8", errors="ignore")
+        assert 'id="post-3521"' not in htxt, f"Stale article post-3521 still stuck in {hub}"
+        assert "mc-hcard" in htxt and "mc-sb-card" in htxt, f"Missing Option B layout in {hub}"

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Demo Giao Diện Trang Tin Tức - MasterCare For Pet</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f1f5f9;
+    color: #111827;
+    line-height: 1.5;
+  }
+  .demo-bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: #0f172a;
+    color: #ffffff;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.25);
+  }
+  .demo-title {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .demo-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .demo-tab {
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #e2e8f0;
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .demo-tab.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .site-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .site-nav {
+    display: flex;
+    gap: 18px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #1e293b;
+  }
+  .site-logo {
+    font-weight: 900;
+    font-size: 18px;
+    color: #1c3d5a;
+    letter-spacing: -0.3px;
+  }
+  .login-pill {
+    background: #1c3d5a;
+    color: #ffffff;
+    padding: 7px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 26px 20px 56px;
+  }
+
+  /* Current broken preview */
+  .old-layout {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    gap: 28px;
+    background: #ffffff;
+    padding: 24px;
+    border-radius: 12px;
+    border: 2px solid #fca5a5;
+  }
+  .bad-badge {
+    display: inline-block;
+    background: #fee2e2;
+    color: #991b1b;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .good-badge {
+    display: inline-block;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .old-list-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 14px;
+    color: #1c3d5a;
+    font-weight: 700;
+  }
+  .old-pill {
+    font-size: 11px;
+    background: #f3f4f6;
+    color: #4b5563;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+
+  /* Option A: Modern Editorial Grid */
+  .news-hero {
+    background: linear-gradient(135deg, #1c3d5a 0%, #27537a 100%);
+    color: #ffffff;
+    border-radius: 16px;
+    padding: 28px 30px;
+    margin-bottom: 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+  }
+  .news-hero h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    font-weight: 800;
+    color: #ffffff;
+  }
+  .news-hero p {
+    margin: 0;
+    font-size: 14px;
+    color: #dbeafe;
+  }
+  .search-box {
+    flex: 0 1 320px;
+    width: 100%;
+    background: #ffffff;
+    border-radius: 999px;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .search-box input {
+    border: none;
+    outline: none;
+    width: 100%;
+    font-size: 14px;
+    color: #111827;
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 22px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .pill-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .pill-btn.active {
+    background: #1c3d5a;
+    border-color: #1c3d5a;
+    color: #ffffff;
+  }
+
+  .featured-card {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 24px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  .featured-card img {
+    width: 100%;
+    height: 100%;
+    min-height: 260px;
+    max-height: 320px;
+    object-fit: cover;
+    display: block;
+  }
+  .featured-body {
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .cat-tag {
+    display: inline-block;
+    width: fit-content;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .cat-knowledge { background: #e0f2fe; color: #0369a1; }
+  .cat-care { background: #dcfce7; color: #15803d; }
+  .cat-cms { background: #fef3c7; color: #b45309; }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .art-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  }
+  .art-thumb {
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background: #e2e8f0;
+  }
+  .art-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .art-body {
+    padding: 16px 18px 18px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .art-title {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.4;
+  }
+  .art-excerpt {
+    margin: 0 0 14px;
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.55;
+    flex: 1;
+  }
+  .art-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1c3d5a;
+    border-top: 1px solid #f1f5f9;
+    padding-top: 10px;
+  }
+
+  .load-more-wrap {
+    text-align: center;
+    margin-top: 26px;
+  }
+  .btn-more {
+    background: #1c3d5a;
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 11px 28px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Option B: Clean Sidebar + Horizontal Cards */
+  .b-layout {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 26px;
+    align-items: start;
+  }
+  .b-sidebar-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 16px;
+  }
+  .b-sidebar-box h3 {
+    margin: 0 0 12px;
+    font-size: 14px;
+    font-weight: 800;
+    color: #1c3d5a;
+    text-transform: uppercase;
+  }
+  .b-cat-link {
+    display: flex;
+    justify-content: space-between;
+    padding: 9px 10px;
+    border-radius: 8px;
+    color: #334155;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    margin-bottom: 4px;
+  }
+  .b-cat-link.active {
+    background: #eef4fa;
+    color: #1c3d5a;
+    font-weight: 700;
+  }
+  .h-card {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    overflow: hidden;
+    margin-bottom: 16px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  }
+  .h-card img {
+    width: 100%;
+    height: 100%;
+    min-height: 155px;
+    object-fit: cover;
+    display: block;
+  }
+  .h-card-body {
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  @media (max-width: 860px) {
+    .grid-3 { grid-template-columns: 1fr; }
+    .featured-card, .b-layout, .old-layout, .h-card { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <div class="demo-bar">
+    <div class="demo-title">So sánh bố cục trang Tin Tức (/tin-tuc, /kien-thuc-ve-thu-cung, /bi-quyet-cham-soc)</div>
+    <div class="demo-tabs">
+      <button class="demo-tab active" onclick="showTab('optA', this)">Phương án A (Khuyên dùng): Grid 3 cột Full-width</button>
+      <button class="demo-tab" onclick="showTab('optB', this)">Phương án B: Sidebar gọn + Thẻ ngang</button>
+      <button class="demo-tab" onclick="showTab('old', this)">Hiện tại (đang lỗi)</button>
+    </div>
+  </div>
+
+  <!-- OPTION A -->
+  <div id="optA" class="panel active">
+    <div class="site-header">
+      <div class="site-nav"><span>Trang chủ</span><span>Tin tức ▾</span><span>Sản phẩm ▾</span><span>Đại lý ▾</span></div>
+      <div class="site-logo">MasterCare For Pet</div>
+      <div class="login-pill">Đăng nhập</div>
+    </div>
+    <div class="wrap">
+      <span class="good-badge">Phương án A — Rộng thoáng, hiện đại, chuẩn tạp chí chăm sóc thú cưng</span>
+      <div class="news-hero">
+        <div>
+          <h1>CẨM NANG &amp; TIN TỨC THÚ CƯNG</h1>
+          <p>Kiến thức bệnh lý, dinh dưỡng và bí quyết chăm sóc chó mèo từ chuyên gia MasterCare</p>
+        </div>
+        <div class="search-box">
+          <input type="text" readonly value="Tìm bài viết (vd: Parvo, Poodle, pate mèo...)" />
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="filter-pills">
+          <button class="pill-btn active">Tất cả bài viết (25+)</button>
+          <button class="pill-btn">Kiến thức về thú cưng (11)</button>
+          <button class="pill-btn">Bí quyết chăm sóc (14)</button>
+        </div>
+        <div style="font-size:13px;color:#475569;font-weight:600;">Hiển thị 9 / 25 bài · Tích hợp bài mới từ /quan-tri</div>
+      </div>
+
+      <div class="featured-card">
+        <img src="../../assets/images/banner-website-2.jpg" alt="Bệnh Parvo ở chó" />
+        <div class="featured-body">
+          <span class="cat-tag cat-knowledge">Kiến thức về thú cưng · Nổi bật</span>
+          <h2 style="margin:0 0 10px;font-size:22px;color:#0f172a;">Bệnh Parvo ở chó kéo dài bao lâu? Có lây sang người không?</h2>
+          <p style="margin:0 0 16px;font-size:14.5px;color:#475569;line-height:1.6;">
+            Nhận biết sớm triệu chứng nôn ói, tiêu chảy ra máu do virus Parvovirus ở chó con, thời gian ủ bệnh 3–7 ngày, phác đồ cách ly khử khuẩn và cách phòng ngừa bằng tiêm phòng định kỳ.
+          </p>
+          <div style="font-size:13.5px;font-weight:700;color:#1c3d5a;">Đọc bài chi tiết →</div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <article class="art-card">
+          <div class="art-thumb"><img src="../../assets/images/products/vn-11134207-7ras8-mannz7avgqf534.jpg" alt="Hạt cho chó" /></div>
+          <div class="art-body">
+            <span class="cat-tag cat-knowledge">Kiến thức về thú cưng</span>
+            <h3 class="art-title">Điểm qua top 6 loại hạt cho chó tốt nhất hiện nay</h3>
+            <p class="art-excerpt">So sánh thành phần đạm, Omega-3, kích thước viên hạt và gợi ý chọn đúng dòng hạt cho chó kén ăn, Poodle và chó đang phát triển.</p>
+            <div class="art-meta"><span>Nội dung chuẩn hóa đầy đủ</span><span>Đọc tiếp →</span></div>
+          </div>
+        </article>
+        <article class="art-card">
+          <div class="art-thumb"><img src="../../assets/images/products/vn-11134207-81ztc-mqg2l3cidf5t8a.jpg" alt="Tắm cho chó" /></div>
+          <div class="art-body">
+            <span class="cat-tag cat-care">Bí quyết chăm sóc</span>
+            <h3 class="art-title">Hướng dẫn cách tắm cho chó luôn sạch sẽ, hết hôi triệt để</h3>
+            <p class="art-excerpt">Quy trình 5 bước tắm chuẩn Spa tại nhà: chải gỡ rối trước khi ướt, nhiệt độ nước 38°C, vệ sinh tai &amp; sấy khô sát chân lông.</p>
+            <div class="art-meta"><span>Nội dung chuẩn hóa đầy đủ</span><span>Đọc tiếp →</span></div>
+          </div>
+        </article>
+        <article class="art-card">
+          <div class="art-thumb"><img src="../../assets/images/products/vn-11134207-81ztc-mtomfooxdiiq75.jpg" alt="Trị ve chó" /></div>
+          <div class="art-body">
+            <span class="cat-tag cat-care">Bí quyết chăm sóc</span>
+            <h3 class="art-title">Cách trị ve chó đơn giản tận gốc hiệu quả tại nhà</h3>
+            <p class="art-excerpt">Cách xử lý ve rận bám trên thân bé kết hợp cắt đứt ổ trứng ngoài thảm, khe tường và lau sàn kháng khuẩn an toàn.</p>
+            <div class="art-meta"><span>Nội dung chuẩn hóa đầy đủ</span><span>Đọc tiếp →</span></div>
+          </div>
+        </article>
+      </div>
+
+      <div class="load-more-wrap">
+        <button class="btn-more" type="button">Xem thêm bài viết (còn 16 bài) ↓</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTION B -->
+  <div id="optB" class="panel">
+    <div class="site-header">
+      <div class="site-nav"><span>Trang chủ</span><span>Tin tức ▾</span><span>Sản phẩm ▾</span><span>Đại lý ▾</span></div>
+      <div class="site-logo">MasterCare For Pet</div>
+      <div class="login-pill">Đăng nhập</div>
+    </div>
+    <div class="wrap">
+      <span class="good-badge">Phương án B — Giữ Sidebar bên trái (đã dọn gọn) + Danh sách thẻ ngang có ảnh</span>
+      <div class="b-layout">
+        <aside>
+          <div class="b-sidebar-box">
+            <h3>Chuyên mục tin</h3>
+            <a class="b-cat-link active" href="#optB"><span>Tất cả bài viết</span><span>25</span></a>
+            <a class="b-cat-link" href="#optB"><span>Kiến thức về thú cưng</span><span>11</span></a>
+            <a class="b-cat-link" href="#optB"><span>Bí quyết chăm sóc</span><span>14</span></a>
+          </div>
+          <div class="b-sidebar-box" style="background:#f8fafc;">
+            <h3>Cần tư vấn gấp?</h3>
+            <p style="margin:0 0 12px;font-size:13px;color:#475569;">Đội ngũ MasterCare hỗ trợ chọn sữa tắm, hạt &amp; trị ve rận miễn phí qua Zalo.</p>
+            <div style="background:#0068ff;color:#fff;text-align:center;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:700;">Nhắn Zalo 0776552555</div>
+          </div>
+        </aside>
+        <div>
+          <h1 style="margin:0 0 16px;font-size:24px;color:#1c3d5a;">TIN TỨC &amp; CẨM NANG CHĂM SÓC</h1>
+          <div class="h-card">
+            <img src="../../assets/images/banner-website-2.jpg" alt="Parvo" />
+            <div class="h-card-body">
+              <span class="cat-tag cat-knowledge">Kiến thức về thú cưng</span>
+              <h3 class="art-title">Bệnh Parvo ở chó kéo dài bao lâu? Có lây sang người không?</h3>
+              <p class="art-excerpt" style="margin-bottom:8px;">Nhận biết sớm triệu chứng nôn ói, đi ngoài ra máu và cách phòng tránh lây chéo trong đàn.</p>
+              <span style="font-size:12.5px;font-weight:700;color:#1c3d5a;">Đọc tiếp →</span>
+            </div>
+          </div>
+          <div class="h-card">
+            <img src="../../assets/images/products/vn-11134207-81ztc-mqg2l3cidf5t8a.jpg" alt="Tắm chó" />
+            <div class="h-card-body">
+              <span class="cat-tag cat-care">Bí quyết chăm sóc</span>
+              <h3 class="art-title">Hướng dẫn cách tắm cho chó luôn sạch sẽ, hết hôi triệt để</h3>
+              <p class="art-excerpt" style="margin-bottom:8px;">Mẹo chọn sữa tắm pH phù hợp cho da thú cưng và khử mùi hôi lâu ngày.</p>
+              <span style="font-size:12.5px;font-weight:700;color:#1c3d5a;">Đọc tiếp →</span>
+            </div>
+          </div>
+          <div class="load-more-wrap" style="text-align:left;">
+            <button class="btn-more" type="button">Xem thêm bài viết ↓</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CURRENT -->
+  <div id="old" class="panel">
+    <div class="wrap">
+      <span class="bad-badge">Hiện trạng đang hiển thị trên /tin-tuc (ảnh anh vừa gửi)</span>
+      <div class="old-layout">
+        <div>
+          <div style="font-weight:700;color:#64748b;margin-bottom:10px;font-size:13px;">CHUYÊN MỤC (8 mục thừa)</div>
+          <div style="font-size:13.5px;color:#334155;line-height:2.1;">
+            Bí quyết chăm sóc các bé<br />
+            Điểm bán đại lý <i>(sai chỗ)</i><br />
+            Điểm bán Petshop <i>(sai chỗ)</i><br />
+            Điểm bán Phòng khám thú y <i>(sai chỗ)</i><br />
+            Kiến thức làm đẹp<br />
+            Kiến thức về thú cưng<br />
+            Review các dòng sản phẩm<br />
+            Tin tức
+          </div>
+        </div>
+        <div>
+          <div style="font-weight:800;font-size:18px;color:#1c3d5a;margin-bottom:10px;">Kiến thức về thú cưng (11 bài viết)</div>
+          <div class="old-list-row"><span>Bệnh Parvo ở chó kéo dài bao lâu?</span><span class="old-pill">Kiến thức về thú cưng</span></div>
+          <div class="old-list-row"><span>8 dấu hiệu nhận biết chó bị ung thư</span><span class="old-pill">Kiến thức về thú cưng</span></div>
+          <div class="old-list-row"><span>Bạn Đã Cho Chó Ăn Đúng Cách Hay Chưa</span><span class="old-pill">Kiến thức về thú cưng</span></div>
+          <div style="margin-top:16px;padding:14px;background:#fef2f2;border:1px dashed #ef4444;border-radius:8px;color:#991b1b;font-size:13px;">
+            + Ngay bên dưới bị kẹt nguyên 1 bài WordPress dài "Thương Hiệu Chăm Sóc Thú Cưng MasterCare For Pet" (bị lặp giống hệt trên cả 25 trang bài con!).
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+function showTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.demo-tab').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>

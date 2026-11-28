@@ -18,7 +18,7 @@ PRODUCTS_IMG_DIR = ROOT / "assets" / "images" / "products"
 PRODUCTS_HTML_DIR = ROOT / "san-pham"
 SITE_CTA_JS = ROOT / "assets" / "js" / "site-cta.js"
 PRODUCT_SLUGS_JS = ROOT / "cms" / "src" / "product-slugs.js"
-CACHE_VERSION = "20261128e"
+CACHE_VERSION = "20261128f"
 
 CATEGORIES = [
     ("sua-tam-nuoc-hoa", "🧴 Sữa tắm & Nước hoa", "Sữa tắm & Nước hoa", "SỮA TẮM & NƯỚC HOA"),
