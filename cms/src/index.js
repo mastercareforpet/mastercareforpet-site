@@ -163,11 +163,14 @@ input,select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid 
 .btn{display:inline-block;margin-top:16px;padding:9px 18px;border-radius:6px;border:none;font-size:13px;font-weight:bold;cursor:pointer;}
 .btn-primary{background:#111827;color:#fff;}
 .btn-secondary{background:#e5e7eb;color:#111827;margin-left:8px;}
+.btn-outline{background:#fff;color:#111827;border:1px solid #d1d5db;margin-left:8px;}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;}
 th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;}
 .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;}
 .badge-admin{background:#111827;color:#fff;}
 .badge-staff{background:#e5e7eb;color:#111827;}
+.badge-draft{background:#fef3c7;color:#92400e;}
+.badge-pub{background:#dcfce7;color:#166534;}
 .msg{font-size:12px;margin-top:8px;color:#15803d;}
 a.act{color:#1d4ed8;font-size:12px;cursor:pointer;margin-right:10px;}
 a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
@@ -182,7 +185,7 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
 <div class="wrap">
   <div class="tabs">
     <button class="tab-btn active" onclick="showTab(0)">Viet bai moi</button>
-    <button class="tab-btn" onclick="showTab(1)">Bai da dang</button>
+    <button class="tab-btn" onclick="showTab(1)">Bai viet &amp; Nhap</button>
     <button class="tab-btn" onclick="showTab(${statsTabIndex})">Thong ke Zalo/Shopee</button>
     <button class="tab-btn" onclick="showTab(${leadsTabIndex})">Khach dang ky</button>
     ${isAdmin ? `<button class="tab-btn" onclick="showTab(${usersTabIndex})">Quan ly nhan vien</button>` : ""}
@@ -213,14 +216,21 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
     </div>
     <div class="editor" id="editor" contenteditable="true"><p>Noi dung bai viet...</p></div>
     <div>
-      <button class="btn btn-primary" id="submitPostBtn" onclick="submitPost()">Dang bai ngay</button>
+      <button class="btn btn-primary" id="submitPostBtn" onclick="submitPost('published')">Dang bai ngay</button>
+      <button class="btn btn-secondary" id="saveDraftBtn" onclick="submitPost('draft')">Luu nhap</button>
+      <button class="btn btn-outline" type="button" onclick="previewPost()">Xem truoc</button>
       <button class="btn btn-secondary" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">Huy sua</button>
     </div>
+    <form id="previewForm" method="POST" action="/quan-tri/preview" target="_blank" style="display:none;">
+      <input type="hidden" name="title" id="pvTitle">
+      <input type="hidden" name="category" id="pvCat">
+      <input type="hidden" name="content_html" id="pvContent">
+    </form>
     <div class="msg" id="postMsg"></div>
   </div>
 
   <div class="panel" id="p1">
-    <table id="postsTable"><tr><th>Tieu de</th><th>Chuyen muc</th><th>Tac gia</th><th>Ngay</th><th></th></tr></table>
+    <table id="postsTable"><tr><th>Tieu de</th><th>Chuyen muc</th><th>Trang thai</th><th>Tac gia</th><th>Ngay</th><th></th></tr></table>
   </div>
 
   <div class="panel" id="p${statsTabIndex}">
@@ -330,6 +340,16 @@ function compressToWebP(file, maxW, quality){
 
 async function logout(){ await fetch('/api/logout', {method:'POST'}); location.href='/quan-tri'; }
 
+function previewPost(){
+  const title = document.getElementById('title').value.trim() || '(Chua dat tieu de)';
+  const category = document.getElementById('category').value;
+  const content_html = document.getElementById('editor').innerHTML;
+  document.getElementById('pvTitle').value = title;
+  document.getElementById('pvCat').value = category;
+  document.getElementById('pvContent').value = content_html;
+  document.getElementById('previewForm').submit();
+}
+
 function cancelEdit(){
   editingId = null;
   document.getElementById('editBanner').style.display='none';
@@ -351,14 +371,15 @@ async function editPost(id){
   }
   document.getElementById('editor').innerHTML = p.content_html || '';
   const b = document.getElementById('editBanner');
-  b.textContent = 'Dang sua bai #' + p.id + ': ' + p.title;
+  b.textContent = 'Dang sua ' + (p.status === 'draft' ? 'nhap' : 'bai') + ' #' + p.id + ': ' + p.title;
   b.style.display = 'block';
-  document.getElementById('submitPostBtn').textContent = 'Luu cap nhat';
+  document.getElementById('submitPostBtn').textContent = p.status === 'draft' ? 'Xuat ban bai nay' : 'Luu cap nhat';
   document.getElementById('cancelEditBtn').style.display = 'inline-block';
   showTab(0);
 }
 
-async function submitPost(){
+async function submitPost(status){
+  const targetStatus = status === 'draft' ? 'draft' : 'published';
   const title = document.getElementById('title').value.trim();
   const category = document.getElementById('category').value;
   const content_html = document.getElementById('editor').innerHTML;
@@ -367,23 +388,44 @@ async function submitPost(){
   const method = editingId ? 'PUT' : 'POST';
   const endpoint = editingId ? '/api/posts/' + editingId : '/api/posts';
   const r = await fetch(endpoint, { method, headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ title, category, content_html }) });
+    body: JSON.stringify({ title, category, content_html, status: targetStatus }) });
   const d = await r.json();
   if(r.ok){
     msg.style.color='#15803d';
-    msg.textContent = editingId ? ('Da cap nhat bai: ' + d.slug) : ('Da dang bai: ' + d.slug);
-    cancelEdit();
+    msg.innerHTML = '';
+    const txt = document.createTextNode((targetStatus === 'draft' ? 'Da luu nhap: ' : 'Da dang bai: ') + d.slug + ' ');
+    const link = document.createElement('a');
+    link.href = '/bai-viet/' + d.slug;
+    link.target = '_blank';
+    link.textContent = targetStatus === 'draft' ? '(Xem truoc nhap)' : '(Mo bai viet)';
+    msg.append(txt, link);
+    if(targetStatus === 'draft'){
+      editingId = d.id || editingId;
+      const b = document.getElementById('editBanner');
+      b.textContent = 'Dang sua nhap #' + editingId + ': ' + title;
+      b.style.display = 'block';
+      document.getElementById('submitPostBtn').textContent = 'Xuat ban bai nay';
+      document.getElementById('cancelEditBtn').style.display = 'inline-block';
+    } else {
+      cancelEdit();
+    }
   } else {
     msg.style.color='#b91c1c';
     msg.textContent = d.error || 'Loi';
   }
 }
 
+async function publishPost(id){
+  const r = await fetch('/api/posts/' + id + '/publish', { method:'POST' });
+  if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Khong xuat ban duoc'); }
+  loadPosts();
+}
+
 async function loadPosts(){
-  const r = await fetch('/api/posts');
+  const r = await fetch('/api/posts?include_drafts=1');
   const items = await r.json();
   const tbl = document.getElementById('postsTable');
-  tbl.innerHTML = '<tr><th>Tieu de</th><th>Chuyen muc</th><th>Tac gia</th><th>Ngay</th><th></th></tr>';
+  tbl.innerHTML = '<tr><th>Tieu de</th><th>Chuyen muc</th><th>Trang thai</th><th>Tac gia</th><th>Ngay</th><th></th></tr>';
   items.forEach(p => {
     const tr = document.createElement('tr');
     const td1 = document.createElement('td');
@@ -393,17 +435,33 @@ async function loadPosts(){
     a.textContent = p.title;
     td1.appendChild(a);
     const tdCat = document.createElement('td'); tdCat.textContent = p.category || '';
+    const tdSt = document.createElement('td');
+    const sp = document.createElement('span');
+    const isDraft = p.status === 'draft';
+    sp.className = 'badge ' + (isDraft ? 'badge-draft' : 'badge-pub');
+    sp.textContent = isDraft ? 'Nhap' : 'Da dang';
+    tdSt.appendChild(sp);
     const td2 = document.createElement('td'); td2.textContent = p.author_name || '';
     const td3 = document.createElement('td'); td3.textContent = p.created_at || '';
     const td4 = document.createElement('td');
+    const viewA = document.createElement('a');
+    viewA.className = 'act'; viewA.href = '/bai-viet/' + p.slug; viewA.target = '_blank';
+    viewA.textContent = isDraft ? 'Xem truoc' : 'Xem';
     const editA = document.createElement('a');
     editA.className = 'act'; editA.textContent = 'Sua';
     editA.onclick = function(){ editPost(p.id); };
+    td4.append(viewA, editA);
+    if(isDraft){
+      const pubA = document.createElement('a');
+      pubA.className = 'act'; pubA.style.color = '#15803d'; pubA.textContent = 'Xuat ban';
+      pubA.onclick = function(){ publishPost(p.id); };
+      td4.appendChild(pubA);
+    }
     const delA = document.createElement('a');
     delA.className = 'del'; delA.textContent = 'Xoa';
     delA.onclick = function(){ delPost(p.id); };
-    td4.appendChild(editA); td4.appendChild(delA);
-    tr.append(td1, tdCat, td2, td3, td4);
+    td4.appendChild(delA);
+    tr.append(td1, tdCat, tdSt, td2, td3, td4);
     tbl.appendChild(tr);
   });
 }
@@ -534,7 +592,7 @@ async function changePassword(){
 </body></html>`;
 }
 
-function postPage(post, origin) {
+function postPage(post, origin, isPreview = false) {
   const safeTitle = escapeHtml(post.title);
   const safeAuthor = escapeHtml(post.author_name);
   const safeCat = escapeHtml(post.category);
@@ -542,13 +600,21 @@ function postPage(post, origin) {
   const safeBody = sanitizeHtml(post.content_html);
   const canonical = escapeHtml(`${origin}/bai-viet/${post.slug}`);
 
-  const head = POST_SHELL_PREFIX
+  let head = POST_SHELL_PREFIX
     .replace(/\{\{TITLE\}\}/g, safeTitle)
     .replace(/\{\{CANONICAL\}\}/g, canonical);
+  if (isPreview) {
+    head = head.replace("</head>", '<meta name="robots" content="noindex,nofollow" />\n</head>');
+  }
+
+  const previewBanner = isPreview
+    ? '<div style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:10px 14px;border-radius:8px;font-size:13px;font-weight:bold;margin-bottom:16px;">BẢN XEM TRƯỚC (NHÁP) &mdash; Bài viết này chưa hiển thị công khai ngoài trang Tin tức.</div>'
+    : "";
 
   const article = `
 <article class="post type-post status-publish format-standard">
   <div class="article-inner">
+    ${previewBanner}
     <header class="entry-header">
       <div class="entry-header-text entry-header-text-top text-center">
         <h6 class="entry-category is-xsmall"><a href="/tin-tuc.html">${safeCat}</a></h6>
@@ -606,33 +672,51 @@ export default {
       });
     }
 
-    // ---- Dashboard / Login ----
+    // ---- Dashboard / Login / Live Preview ----
     if (path === "/quan-tri") {
       const user = await getSessionUser(req, env);
       if (!user) return new Response(LOGIN_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
       return new Response(dashboardPage(user), { headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
 
+    if (path === "/quan-tri/preview" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return new Response("Chua dang nhap", { status: 401 });
+      const fd = await req.formData();
+      const post = {
+        slug: "preview",
+        title: String(fd.get("title") || "(Chua dat tieu de)"),
+        category: String(fd.get("category") || "Tin tức"),
+        content_html: String(fd.get("content_html") || ""),
+        author_name: user.display_name,
+        created_at: "Xem trước (Nháp)",
+        status: "draft",
+      };
+      return new Response(postPage(post, url.origin, true), {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+      });
+    }
+
     // ---- API: Posts CRUD ----
     if (path === "/api/posts" && req.method === "GET") {
       const cat = url.searchParams.get("category");
-      let rows;
+      const wantDrafts = url.searchParams.get("include_drafts") === "1";
+      const authedUser = wantDrafts ? await getSessionUser(req, env) : null;
+      const includeDrafts = Boolean(authedUser);
+      const whereParts = [];
+      const binds = [];
+      if (!includeDrafts) whereParts.push("p.status = 'published'");
       if (cat) {
-        rows = await env.DB.prepare(
-          `SELECT p.id, p.slug, p.title, p.category, p.cover_image_url, p.created_at, u.display_name as author_name
-           FROM posts p JOIN users u ON u.id = p.author_id
-           WHERE p.category = ?
-           ORDER BY p.created_at DESC LIMIT 50`
-        )
-          .bind(cat)
-          .all();
-      } else {
-        rows = await env.DB.prepare(
-          `SELECT p.id, p.slug, p.title, p.category, p.cover_image_url, p.created_at, u.display_name as author_name
-           FROM posts p JOIN users u ON u.id = p.author_id
-           ORDER BY p.created_at DESC LIMIT 50`
-        ).all();
+        whereParts.push("p.category = ?");
+        binds.push(cat);
       }
+      const whereSql = whereParts.length ? "WHERE " + whereParts.join(" AND ") : "";
+      const sql = `SELECT p.id, p.slug, p.title, p.category, p.status, p.cover_image_url, p.created_at, u.display_name as author_name
+                   FROM posts p JOIN users u ON u.id = p.author_id
+                   ${whereSql}
+                   ORDER BY p.created_at DESC LIMIT 50`;
+      const stmt = env.DB.prepare(sql);
+      const rows = binds.length ? await stmt.bind(...binds).all() : await stmt.all();
       return json(rows.results);
     }
 
@@ -643,17 +727,18 @@ export default {
       const title = (body.title || "").trim();
       const content_html = sanitizeHtml(body.content_html || "");
       const category = (body.category || "Tin tức").trim();
+      const status = body.status === "draft" ? "draft" : "published";
       if (!title) return json({ error: "Thieu tieu de" }, 400);
       let slug = slugify(title);
       const exists = await env.DB.prepare("SELECT id FROM posts WHERE slug = ?").bind(slug).first();
       if (exists) slug = slug + "-" + Date.now().toString(36);
       const res = await env.DB.prepare(
-        `INSERT INTO posts (slug, title, category, content_html, cover_image_url, author_id)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO posts (slug, title, category, content_html, cover_image_url, status, author_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
-        .bind(slug, title, category, content_html, body.cover_image_url || null, user.id)
+        .bind(slug, title, category, content_html, body.cover_image_url || null, status, user.id)
         .run();
-      return json({ ok: true, id: res.meta?.last_row_id || null, slug });
+      return json({ ok: true, id: res.meta?.last_row_id || null, slug, status });
     }
 
     const postIdMatch = path.match(/^\/api\/posts\/(\d+)$/);
@@ -671,20 +756,35 @@ export default {
       const user = await getSessionUser(req, env);
       if (!user) return json({ error: "Chua dang nhap" }, 401);
       const postId = Number(postIdMatch[1]);
-      const post = await env.DB.prepare("SELECT author_id, slug FROM posts WHERE id = ?").bind(postId).first();
+      const post = await env.DB.prepare("SELECT author_id, slug, status FROM posts WHERE id = ?").bind(postId).first();
       if (!post) return json({ error: "Khong tim thay" }, 404);
       if (user.role !== "admin" && post.author_id !== user.id) return json({ error: "Khong co quyen" }, 403);
       const body = await req.json();
       const title = (body.title || "").trim();
       const content_html = sanitizeHtml(body.content_html || "");
       const category = (body.category || "Tin tức").trim();
+      const nextStatus = body.status === "draft" ? "draft" : body.status === "published" ? "published" : post.status || "published";
       if (!title) return json({ error: "Thieu tieu de" }, 400);
       await env.DB.prepare(
-        `UPDATE posts SET title = ?, category = ?, content_html = ?, cover_image_url = ?, updated_at = datetime('now') WHERE id = ?`
+        `UPDATE posts SET title = ?, category = ?, content_html = ?, cover_image_url = ?, status = ?, updated_at = datetime('now') WHERE id = ?`
       )
-        .bind(title, category, content_html, body.cover_image_url || null, postId)
+        .bind(title, category, content_html, body.cover_image_url || null, nextStatus, postId)
         .run();
-      return json({ ok: true, id: postId, slug: post.slug });
+      return json({ ok: true, id: postId, slug: post.slug, status: nextStatus });
+    }
+
+    const postPubMatch = path.match(/^\/api\/posts\/(\d+)\/publish$/);
+    if (postPubMatch && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const postId = Number(postPubMatch[1]);
+      const post = await env.DB.prepare("SELECT author_id, slug FROM posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Khong tim thay" }, 404);
+      if (user.role !== "admin" && post.author_id !== user.id) return json({ error: "Khong co quyen" }, 403);
+      await env.DB.prepare("UPDATE posts SET status = 'published', updated_at = datetime('now') WHERE id = ?")
+        .bind(postId)
+        .run();
+      return json({ ok: true, id: postId, slug: post.slug, status: "published" });
     }
 
     if (postIdMatch && req.method === "DELETE") {
@@ -854,8 +954,16 @@ export default {
         .bind(slug)
         .first();
       if (!post) return new Response("Khong tim thay bai viet", { status: 404 });
-      return new Response(postPage(post, url.origin), {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
+      const isDraft = post.status === "draft";
+      if (isDraft) {
+        const user = await getSessionUser(req, env);
+        if (!user) return new Response("Khong tim thay bai viet", { status: 404 });
+      }
+      return new Response(postPage(post, url.origin, isDraft), {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          ...(isDraft ? { "Cache-Control": "no-store" } : {}),
+        },
       });
     }
 

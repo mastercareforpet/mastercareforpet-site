@@ -99,7 +99,7 @@ export async function handleSeoAndRedirects(path, url, env) {
     for (const s of ROOT_SLUGS) urls.push(`/${s}.html`);
     for (const s of POST_SLUGS) urls.push(`/posts/${s}.html`);
     try {
-      const rows = await env.DB.prepare("SELECT slug, updated_at FROM posts ORDER BY created_at DESC LIMIT 500").all();
+      const rows = await env.DB.prepare("SELECT slug, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 500").all();
       for (const r of rows.results || []) {
         urls.push(`/bai-viet/${r.slug}`);
       }

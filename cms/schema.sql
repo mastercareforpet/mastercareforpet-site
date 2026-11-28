@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS posts (
   category TEXT NOT NULL DEFAULT 'Tin tức',
   content_html TEXT NOT NULL,
   cover_image_url TEXT,
+  status TEXT NOT NULL DEFAULT 'published' CHECK(status IN ('draft','published')),
   author_id INTEGER NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
