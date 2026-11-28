@@ -1,12 +1,12 @@
 {
   "project": "mastercareforpet-site",
   "description": "MasterCare For Pet — static multipage site (WordPress/Flatsome export) + Cloudflare Worker CMS (D1-backed) serving main.mastercareforpet.com",
-  "git_commit": "909d721a781609a632351b9e4148c9fb7cae541d",
-  "git_commit_short": "909d721",
+  "git_commit": "38ae514b3b6564f54822496c5e01e2f86c1c8ea8",
+  "git_commit_short": "38ae514",
   "codegraph": {
     "files": "37",
     "nodes": "508",
-    "edges": "4.445",
+    "edges": "4.455",
     "raw_available": true
   },
   "architecture_layers": [
