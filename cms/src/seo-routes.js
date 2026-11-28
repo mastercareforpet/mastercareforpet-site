@@ -1,3 +1,5 @@
+import { PRODUCT_SLUGS } from "./product-slugs.js";
+
 const ROOT_SLUGS = [
   "bi-quyet-cham-soc",
   "chinh-sach-bao-mat",
@@ -98,6 +100,7 @@ export async function handleSeoAndRedirects(path, url, env) {
     const urls = ["/"];
     for (const s of ROOT_SLUGS) urls.push(`/${s}.html`);
     for (const s of POST_SLUGS) urls.push(`/posts/${s}.html`);
+    for (const s of PRODUCT_SLUGS) urls.push(`/san-pham/${s}.html`);
     try {
       const rows = await env.DB.prepare("SELECT slug, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 500").all();
       for (const r of rows.results || []) {

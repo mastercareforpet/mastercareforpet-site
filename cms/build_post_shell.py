@@ -20,8 +20,8 @@ ROOT_HTML_FILES = [p.name for p in sorted(root.glob("*.html"))]
 
 def absolutize_paths(html: str) -> str:
     html = re.sub(r'(?<![a-zA-Z0-9_/:.-])(?:\./)?assets/', '/assets/', html)
-    html = re.sub(r'href="(?:\./)?([a-z0-9-]+\.html(?:#[^"]*)?)"', r'href="/\1"', html)
-    html = re.sub(r"href='(?:\./)?([a-z0-9-]+\.html(?:#[^']*)?)'", r"href='/\1'", html)
+    html = re.sub(r'href="(?:\./)?([a-z0-9-]+\.html(?:[?#][^"]*)?)"', r'href="/\1"', html)
+    html = re.sub(r"href='(?:\./)?([a-z0-9-]+\.html(?:[?#][^']*)?)'", r"href='/\1'", html)
     html = re.sub(r"<title>.*?</title>", "<title>{{TITLE}} - MasterCare For Pet</title>", html, flags=re.S)
     html = re.sub(r'<link rel="canonical"[^>]*>', "", html)
     html = html.replace("</head>", '<link rel="canonical" href="{{CANONICAL}}" />\n</head>')
