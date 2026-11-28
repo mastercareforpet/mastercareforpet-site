@@ -15,6 +15,7 @@ def test_html_counts_and_shared_scripts():
         txt = f.read_text(encoding="utf-8", errors="ignore")
         assert "site-cta.js" in txt, f"{f.name} missing site-cta.js"
         assert "header-fix.css" in txt, f"{f.name} missing header-fix.css"
+        assert "/quan-tri" in txt, f"{f.name} missing /quan-tri login link"
         assert txt.count("site-cta.js") == 1, f"{f.name} has duplicate site-cta.js"
 
 
@@ -48,7 +49,7 @@ def test_no_missing_local_assets_or_links():
         is_post = f.parent.name == "posts"
         for val in re.findall(r'(?:href|src)=["\']([^"\'#?]+)(?:[#?][^"\']*)?["\']', txt, re.I):
             val = val.strip()
-            if not val or val.startswith(("http://", "https://", "mailto:", "tel:", "data:", "javascript:", "//", "{", "$")):
+            if not val or val.startswith(("http://", "https://", "mailto:", "tel:", "data:", "javascript:", "//", "{", "$", "/quan-tri", "/bai-viet/", "/media/", "/api/")):
                 continue
             target = (ROOT / val.lstrip("/")).resolve() if val.startswith("/") else ((f.parent / val).resolve() if is_post else (ROOT / val).resolve())
             try:
