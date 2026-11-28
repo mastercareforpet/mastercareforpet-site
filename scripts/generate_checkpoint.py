@@ -104,7 +104,7 @@ def main():
         "architecture_layers": [
             {
                 "layer": "static-site",
-                "desc": "29 root *.html pages + posts/*.html (25 articles). Each file is a fully self-contained WordPress/Flatsome export (own <head>/<header>/<style>, no shared template/include).",
+                "desc": "18 root *.html pages + posts/*.html (25 articles) = 43 html files. Shared CTA/search via assets/js/site-cta.js and responsive fix via assets/css/header-fix.css.",
             },
             {
                 "layer": "header-fix-override",
@@ -112,11 +112,11 @@ def main():
             },
             {
                 "layer": "cms-worker",
-                "desc": "cms/src/index.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users (admin CRUD),/api/posts (CRUD with admin/staff permission split),/bai-viet/:slug (dynamic render from D1), fallback to static ASSETS binding (whole repo minus .assetsignore).",
+                "desc": "cms/src/index.js + seo-routes.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/bai-viet/:slug (shared Flatsome shell),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes.",
             },
             {
                 "layer": "d1-database",
-                "desc": "D1 database mastercareforpet-cms: tables users (sha256 password hash, role admin/staff), posts, sessions.",
+                "desc": "D1 database mastercareforpet-cms: tables users (sha256 password hash, role admin/staff), posts, sessions, media, cta_clicks.",
             },
         ],
         "guided_tour": [

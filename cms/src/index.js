@@ -1,18 +1,19 @@
-// MasterCare For Pet - CMS Worker
+// MasterCare For Pet - CMS & SEO Worker
 // Routes:
-//   GET  /quan-tri                -> trang dang nhap / dashboard (static-ish, served inline)
-//   POST /api/login               -> { username, password } -> set cookie session
-//   POST /api/logout
-//   POST /api/change-password      (auth) -> doi mat khau cua chinh mình
-//   GET  /api/me                  -> thong tin user dang nhap
-//   GET  /api/users                (admin) -> danh sach nhan vien
-//   POST /api/users                (admin) -> tao tai khoan nhan vien
-//   POST /api/users/:id/toggle     (admin) -> khoa/mo khoa
-//   GET  /api/posts                -> danh sach bai (cho tin-tuc.html fetch)
-//   POST /api/posts                (auth) -> tao bai moi, dang ngay
-//   DELETE /api/posts/:id          (auth: admin hoac chinh tac gia)
-//   GET  /bai-viet/:slug          -> render trang bai viet dong (dung chung layout flatsome)
-//   /* khac                       -> fallback ve static ASSETS (site tinh cu)
+//   GET  /quan-tri                -> trang dang nhap / dashboard
+//   POST /api/login, /api/logout, /api/change-password, GET /api/me
+//   GET/POST /api/users, POST /api/users/:id/toggle (admin)
+//   GET/POST /api/posts, GET/PUT/DELETE /api/posts/:id
+//   POST /api/upload              (auth) -> R2 (neu co binding MEDIA) hoac D1 media fallback
+//   GET  /media/*                 -> phuc vu anh da upload
+//   POST /api/track               -> ghi nhan click Zalo / Shopee (sendBeacon)
+//   GET  /api/stats               (auth) -> thong ke click Zalo / Shopee
+//   GET  /bai-viet/:slug          -> render bai viet dong dung chung shell Flatsome
+//   301 Redirects + dynamic /sitemap.xml + /robots.txt -> seo-routes.js
+//   /* khac                       -> fallback ve static ASSETS
+
+import { POST_SHELL_PREFIX, POST_SHELL_SUFFIX } from "./post-shell.js";
+import { handleSeoAndRedirects } from "./seo-routes.js";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -21,10 +22,31 @@ function json(data, status = 200) {
   });
 }
 
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function sanitizeHtml(html) {
+  let s = String(html ?? "");
+  s = s.replace(/<script\b[\s\S]*?<\/script>/gi, "");
+  s = s.replace(/<(iframe|object|embed|form)\b[\s\S]*?<\/\1>/gi, "");
+  s = s.replace(/<(script|iframe|object|embed|link|meta|base)\b[^>]*>/gi, "");
+  s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  s = s.replace(/(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript|data:text\/html)[^"']*\2/gi, '$1="#"');
+  return s;
+}
+
 function slugify(str) {
   str = str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   str = str.replace(/đ/g, "d").replace(/Đ/g, "D");
-  str = str.toLowerCase().trim()
+  str = str
+    .toLowerCase()
+    .trim()
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-");
@@ -34,12 +56,15 @@ function slugify(str) {
 async function sha256(text) {
   const data = new TextEncoder().encode(text);
   const hash = await crypto.subtle.digest("SHA-256", data);
-  return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(new Uint8Array(hash))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
-function randomToken() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(32)))
-    .map((b) => b.toString(16).padStart(2, "0")).join("");
+function randomToken(bytes = 32) {
+  return Array.from(crypto.getRandomValues(new Uint8Array(bytes)))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 function getCookie(req, name) {
@@ -55,14 +80,23 @@ async function getSessionUser(req, env) {
     `SELECT u.id, u.username, u.display_name, u.role, u.active
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ? AND s.expires_at > datetime('now')`
-  ).bind(token).first();
+  )
+    .bind(token)
+    .first();
   if (!row || !row.active) return null;
   return row;
 }
 
 function sessionCookie(token) {
-  const maxAge = 60 * 60 * 24 * 14; // 14 ngay
+  const maxAge = 60 * 60 * 24 * 14;
   return `mc_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
 }
 
 const LOGIN_PAGE = `<!DOCTYPE html>
@@ -102,7 +136,9 @@ document.getElementById('f').addEventListener('submit', async (e) => {
 
 function dashboardPage(user) {
   const isAdmin = user.role === "admin";
-  const pwTabIndex = isAdmin ? 3 : 2;
+  const statsTabIndex = 2;
+  const usersTabIndex = isAdmin ? 3 : -1;
+  const pwTabIndex = isAdmin ? 4 : 3;
   return `<!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><title>Quan tri - MasterCare For Pet</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -111,43 +147,55 @@ body{font-family:Arial,Helvetica,sans-serif;background:#f3f4f6;color:#111827;mar
 header{background:#111827;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;}
 header b{font-size:14px;}
 header button{background:transparent;border:1px solid #4b5563;color:#fff;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;}
-.wrap{max-width:860px;margin:20px auto;padding:0 16px;}
-.tabs{display:flex;gap:8px;margin-bottom:16px;}
+.wrap{max-width:920px;margin:20px auto;padding:0 16px;}
+.tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
 .tab-btn{background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
 .tab-btn.active{background:#111827;color:#fff;border-color:#111827;}
 .panel{display:none;background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:20px;}
 .panel.active{display:block;}
 label{display:block;font-size:12px;font-weight:bold;margin:12px 0 4px;color:#374151;}
 input,select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px;}
-.toolbar{display:flex;gap:4px;border:1px solid #d1d5db;border-bottom:none;border-radius:6px 6px 0 0;padding:6px;background:#f9fafb;flex-wrap:wrap;}
-.toolbar button{width:30px;height:26px;background:#fff;border:1px solid #e5e7eb;border-radius:4px;font-size:12px;font-weight:bold;cursor:pointer;}
-.editor{border:1px solid #d1d5db;border-radius:0 0 6px 6px;min-height:220px;padding:12px;font-size:13px;overflow-y:auto;}
-.editor img{max-width:300px;display:block;margin:6px 0;border-radius:6px;}
+.toolbar{display:flex;gap:4px;border:1px solid #d1d5db;border-bottom:none;border-radius:6px 6px 0 0;padding:6px;background:#f9fafb;flex-wrap:wrap;align-items:center;}
+.toolbar button{height:28px;padding:0 9px;background:#fff;border:1px solid #e5e7eb;border-radius:4px;font-size:12px;font-weight:bold;cursor:pointer;}
+.editor{border:1px solid #d1d5db;border-radius:0 0 6px 6px;min-height:240px;padding:12px;font-size:13px;overflow-y:auto;background:#fff;}
+.editor img{max-width:340px;display:block;margin:8px 0;border-radius:6px;}
 .btn{display:inline-block;margin-top:16px;padding:9px 18px;border-radius:6px;border:none;font-size:13px;font-weight:bold;cursor:pointer;}
 .btn-primary{background:#111827;color:#fff;}
+.btn-secondary{background:#e5e7eb;color:#111827;margin-left:8px;}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;}
 th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;}
 .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;}
 .badge-admin{background:#111827;color:#fff;}
 .badge-staff{background:#e5e7eb;color:#111827;}
 .msg{font-size:12px;margin-top:8px;color:#15803d;}
+a.act{color:#1d4ed8;font-size:12px;cursor:pointer;margin-right:10px;}
 a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
+.kpi-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+.kpi{flex:1;min-width:160px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:12px;}
+.kpi .val{font-size:22px;font-weight:bold;color:#111827;margin-top:4px;}
+.kpi .lbl{font-size:12px;color:#6b7280;}
 </style></head>
 <body>
-<header><b>MasterCare For Pet &mdash; Quan tri (${user.display_name} &middot; ${user.role})</b>
+<header><b>MasterCare For Pet &mdash; Quan tri (${escapeHtml(user.display_name)} &middot; ${escapeHtml(user.role)})</b>
 <button onclick="logout()">Dang xuat</button></header>
 <div class="wrap">
   <div class="tabs">
     <button class="tab-btn active" onclick="showTab(0)">Viet bai moi</button>
     <button class="tab-btn" onclick="showTab(1)">Bai da dang</button>
-    ${isAdmin ? '<button class="tab-btn" onclick="showTab(2)">Quan ly nhan vien</button>' : ""}
+    <button class="tab-btn" onclick="showTab(${statsTabIndex})">Thong ke Zalo/Shopee</button>
+    ${isAdmin ? `<button class="tab-btn" onclick="showTab(${usersTabIndex})">Quan ly nhan vien</button>` : ""}
     <button class="tab-btn" onclick="showTab(${pwTabIndex})">Doi mat khau</button>
   </div>
 
   <div class="panel active" id="p0">
+    <div id="editBanner" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:10px;color:#1e40af;"></div>
     <label>Tieu de bai viet</label><input id="title">
     <label>Chuyen muc</label>
-    <select id="category"><option>Cam nang</option><option>Tin tuc</option><option>Kien thuc ve thu cung</option></select>
+    <select id="category">
+      <option value="Tin tức">Tin tuc</option>
+      <option value="Kiến thức về thú cưng">Kien thuc ve thu cung</option>
+      <option value="Bí quyết chăm sóc">Bi quyet cham soc</option>
+    </select>
     <label>Noi dung</label>
     <div class="toolbar">
       <button type="button" onclick="fmt('bold')"><b>B</b></button>
@@ -156,26 +204,41 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
       <button type="button" onclick="fmt('formatBlock','H3')">H3</button>
       <button type="button" onclick="fmt('insertUnorderedList')">&bull; List</button>
       <button type="button" onclick="fmt('insertOrderedList')">1. List</button>
-      <button type="button" onclick="insertImg()">Anh (URL)</button>
-      <button type="button" onclick="fmt('createLink', prompt('Link URL:'))">Link</button>
+      <button type="button" onclick="triggerUpload()">Tai anh len</button>
+      <button type="button" onclick="insertImgUrl()">Anh (URL)</button>
+      <button type="button" onclick="insertLink()">Link</button>
+      <input type="file" id="imgFileInput" accept="image/*" style="display:none">
     </div>
     <div class="editor" id="editor" contenteditable="true"><p>Noi dung bai viet...</p></div>
-    <button class="btn btn-primary" onclick="submitPost()">Dang bai ngay</button>
+    <div>
+      <button class="btn btn-primary" id="submitPostBtn" onclick="submitPost()">Dang bai ngay</button>
+      <button class="btn btn-secondary" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">Huy sua</button>
+    </div>
     <div class="msg" id="postMsg"></div>
   </div>
 
   <div class="panel" id="p1">
-    <table id="postsTable"><tr><th>Tieu de</th><th>Tac gia</th><th>Ngay</th><th></th></tr></table>
+    <table id="postsTable"><tr><th>Tieu de</th><th>Chuyen muc</th><th>Tac gia</th><th>Ngay</th><th></th></tr></table>
   </div>
 
-  ${isAdmin ? `<div class="panel" id="p2">
+  <div class="panel" id="p${statsTabIndex}">
+    <div class="kpi-row" id="statsKpis"></div>
+    <h3 style="font-size:14px;margin:14px 0 6px;">Top san pham duoc bam (30 ngay)</h3>
+    <table id="statsTable"><tr><th>San pham</th><th>Zalo</th><th>Shopee</th><th>Tong</th></tr></table>
+  </div>
+
+  ${
+    isAdmin
+      ? `<div class="panel" id="p${usersTabIndex}">
     <label>Ten dang nhap</label><input id="newUsername">
     <label>Mat khau</label><input id="newPassword" type="password">
     <label>Ho ten hien thi</label><input id="newDisplay">
     <button class="btn btn-primary" onclick="createUser()">+ Tao tai khoan</button>
     <div class="msg" id="userMsg"></div>
     <table id="usersTable"><tr><th>Tai khoan</th><th>Ho ten</th><th>Vai tro</th><th></th></tr></table>
-  </div>` : ""}
+  </div>`
+      : ""
+  }
 
   <div class="panel" id="p${pwTabIndex}">
     <label>Mat khau hien tai</label><input id="curPassword" type="password">
@@ -186,48 +249,193 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
   </div>
 </div>
 <script>
+var editingId = null;
+var USERS_TAB = ${usersTabIndex};
+var STATS_TAB = ${statsTabIndex};
+
 function showTab(i){
   document.querySelectorAll('.panel').forEach((p,idx)=>p.classList.toggle('active', idx===i));
   document.querySelectorAll('.tab-btn').forEach((b,idx)=>b.classList.toggle('active', idx===i));
   if(i===1) loadPosts();
-  if(i===2) loadUsers();
+  if(i===STATS_TAB) loadStats();
+  if(USERS_TAB>=0 && i===USERS_TAB) loadUsers();
 }
 function fmt(cmd, val){ document.getElementById('editor').focus(); document.execCommand(cmd, false, val); }
-function insertImg(){ const url = prompt('Dan URL anh:'); if(url) fmt('insertImage', url); }
+function insertImgUrl(){ const url = prompt('Dan URL anh:'); if(url) fmt('insertImage', url); }
+function insertLink(){ const url = prompt('Link URL:'); if(url) fmt('createLink', url); }
+function triggerUpload(){ document.getElementById('imgFileInput').click(); }
+
+document.getElementById('imgFileInput').addEventListener('change', async function(e){
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(!file) return;
+  const msg = document.getElementById('postMsg');
+  msg.style.color = '#1e40af';
+  msg.textContent = 'Dang nen va tai anh len...';
+  try {
+    const data = await compressToWebP(file, 1200, 0.82);
+    const r = await fetch('/api/upload', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ filename: file.name, content_type: data.type, data_base64: data.b64 })
+    });
+    const d = await r.json();
+    if(r.ok && d.url){
+      fmt('insertImage', d.url);
+      msg.style.color = '#15803d';
+      msg.textContent = 'Da chen anh (' + d.storage + '): ' + d.url;
+    } else {
+      msg.style.color = '#b91c1c';
+      msg.textContent = d.error || 'Loi upload anh';
+    }
+  } catch (err) {
+    msg.style.color = '#b91c1c';
+    msg.textContent = 'Khong doc duoc file anh';
+  }
+});
+
+function compressToWebP(file, maxW, quality){
+  return new Promise(function(resolve, reject){
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = function(){
+      URL.revokeObjectURL(url);
+      let w = img.width, h = img.height;
+      if(w > maxW){ h = Math.round(h * maxW / w); w = maxW; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      let outType = 'image/webp';
+      let dataUrl = canvas.toDataURL(outType, quality);
+      if(!dataUrl.startsWith('data:image/webp')){
+        outType = 'image/jpeg';
+        dataUrl = canvas.toDataURL(outType, quality);
+      }
+      resolve({ type: outType, b64: dataUrl.split(',')[1] });
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
 async function logout(){ await fetch('/api/logout', {method:'POST'}); location.href='/quan-tri'; }
+
+function cancelEdit(){
+  editingId = null;
+  document.getElementById('editBanner').style.display='none';
+  document.getElementById('cancelEditBtn').style.display='none';
+  document.getElementById('submitPostBtn').textContent='Dang bai ngay';
+  document.getElementById('title').value='';
+  document.getElementById('editor').innerHTML='<p></p>';
+}
+
+async function editPost(id){
+  const r = await fetch('/api/posts/' + id);
+  if(!r.ok){ alert('Khong tai duoc bai viet'); return; }
+  const p = await r.json();
+  editingId = p.id;
+  document.getElementById('title').value = p.title || '';
+  const sel = document.getElementById('category');
+  for(let i=0;i<sel.options.length;i++){
+    if(sel.options[i].value === p.category){ sel.selectedIndex = i; break; }
+  }
+  document.getElementById('editor').innerHTML = p.content_html || '';
+  const b = document.getElementById('editBanner');
+  b.textContent = 'Dang sua bai #' + p.id + ': ' + p.title;
+  b.style.display = 'block';
+  document.getElementById('submitPostBtn').textContent = 'Luu cap nhat';
+  document.getElementById('cancelEditBtn').style.display = 'inline-block';
+  showTab(0);
+}
 
 async function submitPost(){
   const title = document.getElementById('title').value.trim();
   const category = document.getElementById('category').value;
   const content_html = document.getElementById('editor').innerHTML;
+  const msg = document.getElementById('postMsg');
   if(!title){ alert('Nhap tieu de'); return; }
-  const r = await fetch('/api/posts', { method:'POST', headers:{'Content-Type':'application/json'},
+  const method = editingId ? 'PUT' : 'POST';
+  const endpoint = editingId ? '/api/posts/' + editingId : '/api/posts';
+  const r = await fetch(endpoint, { method, headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ title, category, content_html }) });
   const d = await r.json();
   if(r.ok){
-    document.getElementById('postMsg').textContent = 'Da dang bai: ' + d.slug;
-    document.getElementById('title').value=''; document.getElementById('editor').innerHTML='<p></p>';
+    msg.style.color='#15803d';
+    msg.textContent = editingId ? ('Da cap nhat bai: ' + d.slug) : ('Da dang bai: ' + d.slug);
+    cancelEdit();
   } else {
-    document.getElementById('postMsg').style.color='#b91c1c';
-    document.getElementById('postMsg').textContent = d.error || 'Loi';
+    msg.style.color='#b91c1c';
+    msg.textContent = d.error || 'Loi';
   }
 }
+
 async function loadPosts(){
   const r = await fetch('/api/posts');
   const items = await r.json();
   const tbl = document.getElementById('postsTable');
-  tbl.innerHTML = '<tr><th>Tieu de</th><th>Tac gia</th><th>Ngay</th><th></th></tr>';
+  tbl.innerHTML = '<tr><th>Tieu de</th><th>Chuyen muc</th><th>Tac gia</th><th>Ngay</th><th></th></tr>';
   items.forEach(p => {
     const tr = document.createElement('tr');
-    tr.innerHTML = '<td><a href="/bai-viet/'+p.slug+'" target="_blank">'+p.title+'</a></td><td>'+p.author_name+'</td><td>'+p.created_at+'</td><td><a class="del" onclick="delPost('+p.id+')">Xoa</a></td>';
+    const td1 = document.createElement('td');
+    const a = document.createElement('a');
+    a.href = '/bai-viet/' + p.slug;
+    a.target = '_blank';
+    a.textContent = p.title;
+    td1.appendChild(a);
+    const tdCat = document.createElement('td'); tdCat.textContent = p.category || '';
+    const td2 = document.createElement('td'); td2.textContent = p.author_name || '';
+    const td3 = document.createElement('td'); td3.textContent = p.created_at || '';
+    const td4 = document.createElement('td');
+    const editA = document.createElement('a');
+    editA.className = 'act'; editA.textContent = 'Sua';
+    editA.onclick = function(){ editPost(p.id); };
+    const delA = document.createElement('a');
+    delA.className = 'del'; delA.textContent = 'Xoa';
+    delA.onclick = function(){ delPost(p.id); };
+    td4.appendChild(editA); td4.appendChild(delA);
+    tr.append(td1, tdCat, td2, td3, td4);
     tbl.appendChild(tr);
   });
 }
+
 async function delPost(id){
   if(!confirm('Xoa bai nay?')) return;
-  await fetch('/api/posts/'+id, {method:'DELETE'});
+  const r = await fetch('/api/posts/'+id, {method:'DELETE'});
+  if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Khong xoa duoc'); }
   loadPosts();
 }
+
+async function loadStats(){
+  const r = await fetch('/api/stats');
+  if(!r.ok) return;
+  const d = await r.json();
+  const box = document.getElementById('statsKpis');
+  box.innerHTML = '';
+  [
+    ['Zalo (7 ngay)', d.zalo_7d],
+    ['Shopee (7 ngay)', d.shopee_7d],
+    ['Zalo (30 ngay)', d.zalo_30d],
+    ['Shopee (30 ngay)', d.shopee_30d]
+  ].forEach(function(item){
+    const div = document.createElement('div'); div.className='kpi';
+    const lbl = document.createElement('div'); lbl.className='lbl'; lbl.textContent=item[0];
+    const val = document.createElement('div'); val.className='val'; val.textContent=String(item[1] || 0);
+    div.append(lbl, val); box.appendChild(div);
+  });
+  const tbl = document.getElementById('statsTable');
+  tbl.innerHTML = '<tr><th>San pham</th><th>Zalo</th><th>Shopee</th><th>Tong</th></tr>';
+  (d.top_products || []).forEach(function(row){
+    const tr = document.createElement('tr');
+    ['product_name','zalo_cnt','shopee_cnt','total_cnt'].forEach(function(k){
+      const td = document.createElement('td');
+      td.textContent = row[k] == null ? '' : String(row[k]);
+      tr.appendChild(td);
+    });
+    tbl.appendChild(tr);
+  });
+}
+
 async function createUser(){
   const username = document.getElementById('newUsername').value.trim();
   const password = document.getElementById('newPassword').value;
@@ -239,6 +447,7 @@ async function createUser(){
   if(r.ok){ el.style.color='#15803d'; el.textContent='Da tao tai khoan '+username; loadUsers(); }
   else { el.style.color='#b91c1c'; el.textContent = d.error || 'Loi'; }
 }
+
 async function loadUsers(){
   const r = await fetch('/api/users');
   const items = await r.json();
@@ -246,15 +455,30 @@ async function loadUsers(){
   tbl.innerHTML = '<tr><th>Tai khoan</th><th>Ho ten</th><th>Vai tro</th><th></th></tr>';
   items.forEach(u => {
     const tr = document.createElement('tr');
-    tr.innerHTML = '<td>'+u.username+'</td><td>'+u.display_name+'</td><td><span class="badge badge-'+u.role+'">'+u.role+'</span></td>'
-      + '<td>'+(u.role!=='admin' ? '<a class="del" onclick="toggleUser('+u.id+')">'+(u.active? 'Khoa':'Mo khoa')+'</a>' : '')+'</td>';
+    const t1 = document.createElement('td'); t1.textContent = u.username;
+    const t2 = document.createElement('td'); t2.textContent = u.display_name;
+    const t3 = document.createElement('td');
+    const sp = document.createElement('span');
+    sp.className = 'badge badge-' + (u.role === 'admin' ? 'admin' : 'staff');
+    sp.textContent = u.role;
+    t3.appendChild(sp);
+    const t4 = document.createElement('td');
+    if(u.role !== 'admin'){
+      const a = document.createElement('a');
+      a.className='del'; a.textContent = u.active ? 'Khoa' : 'Mo khoa';
+      a.onclick = function(){ toggleUser(u.id); };
+      t4.appendChild(a);
+    }
+    tr.append(t1, t2, t3, t4);
     tbl.appendChild(tr);
   });
 }
+
 async function toggleUser(id){
   await fetch('/api/users/'+id+'/toggle', {method:'POST'});
   loadUsers();
 }
+
 async function changePassword(){
   const current_password = document.getElementById('curPassword').value;
   const new_password = document.getElementById('newPasswordSelf').value;
@@ -276,24 +500,40 @@ async function changePassword(){
 </body></html>`;
 }
 
-function postPage(post) {
-  return `<!DOCTYPE html>
-<html lang="vi"><head><meta charset="UTF-8">
-<title>${post.title} - MasterCare For Pet</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="/assets/css/flatsome.css">
-<link rel="stylesheet" href="/assets/css/style.css">
-<style>body{font-family:"Skinlax Book",sans-serif;color:#222;max-width:800px;margin:40px auto;padding:0 20px;}
-h1{color:#141414;} .meta{color:#6b7280;font-size:13px;margin-bottom:20px;}
-img{max-width:100%;border-radius:6px;}
-a.back{display:inline-block;margin-bottom:20px;color:#000;}
-</style></head>
-<body>
-<a class="back" href="/tin-tuc.html">&larr; Quay lai Tin tuc</a>
-<h1>${post.title}</h1>
-<div class="meta">Dang boi ${post.author_name} &middot; ${post.created_at} &middot; ${post.category}</div>
-<div class="content">${post.content_html}</div>
-</body></html>`;
+function postPage(post, origin) {
+  const safeTitle = escapeHtml(post.title);
+  const safeAuthor = escapeHtml(post.author_name);
+  const safeCat = escapeHtml(post.category);
+  const safeDate = escapeHtml(post.created_at);
+  const safeBody = sanitizeHtml(post.content_html);
+  const canonical = escapeHtml(`${origin}/bai-viet/${post.slug}`);
+
+  const head = POST_SHELL_PREFIX
+    .replace(/\{\{TITLE\}\}/g, safeTitle)
+    .replace(/\{\{CANONICAL\}\}/g, canonical);
+
+  const article = `
+<article class="post type-post status-publish format-standard">
+  <div class="article-inner">
+    <header class="entry-header">
+      <div class="entry-header-text entry-header-text-top text-center">
+        <h6 class="entry-category is-xsmall"><a href="/tin-tuc.html">${safeCat}</a></h6>
+        <h1 class="entry-title">${safeTitle}</h1>
+        <div class="entry-divider is-divider small"></div>
+        <div class="entry-meta uppercase is-xsmall">
+          <span class="posted-on">Đăng ngày ${safeDate}</span>
+          <span class="byline"> bởi ${safeAuthor}</span>
+        </div>
+      </div>
+    </header>
+    <div class="entry-content single-page mc-post-body">
+      <a class="mc-post-back" href="/tin-tuc.html">&larr; Quay lại Tin tức</a>
+      ${safeBody}
+    </div>
+  </div>
+</article>`;
+
+  return head + article + POST_SHELL_SUFFIX;
 }
 
 export default {
@@ -301,18 +541,24 @@ export default {
     const url = new URL(req.url);
     const path = url.pathname;
 
-    // ---- Login ----
+    // ---- Phase 3: SEO redirects, 410 legacy WP probes, dynamic sitemap & robots ----
+    const seoResp = await handleSeoAndRedirects(path, url, env);
+    if (seoResp) return seoResp;
+
+    // ---- Login / Logout ----
     if (path === "/api/login" && req.method === "POST") {
       const { username, password } = await req.json();
       const user = await env.DB.prepare("SELECT * FROM users WHERE username = ? AND active = 1")
-        .bind(username).first();
+        .bind(username)
+        .first();
       if (!user) return json({ error: "Sai tai khoan hoac mat khau" }, 401);
       const hash = await sha256(password);
       if (hash !== user.password_hash) return json({ error: "Sai tai khoan hoac mat khau" }, 401);
-      const token = randomToken();
+      const token = randomToken(32);
       const expires = new Date(Date.now() + 14 * 86400000).toISOString();
       await env.DB.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)")
-        .bind(token, user.id, expires).run();
+        .bind(token, user.id, expires)
+        .run();
       return new Response(JSON.stringify({ ok: true }), {
         headers: { "Content-Type": "application/json", "Set-Cookie": sessionCookie(token) },
       });
@@ -326,20 +572,33 @@ export default {
       });
     }
 
-    // ---- Dashboard / login page ----
+    // ---- Dashboard / Login ----
     if (path === "/quan-tri") {
       const user = await getSessionUser(req, env);
       if (!user) return new Response(LOGIN_PAGE, { headers: { "Content-Type": "text/html; charset=utf-8" } });
       return new Response(dashboardPage(user), { headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
 
-    // ---- API: posts ----
+    // ---- API: Posts CRUD ----
     if (path === "/api/posts" && req.method === "GET") {
-      const rows = await env.DB.prepare(
-        `SELECT p.id, p.slug, p.title, p.category, p.cover_image_url, p.created_at, u.display_name as author_name
-         FROM posts p JOIN users u ON u.id = p.author_id
-         ORDER BY p.created_at DESC LIMIT 50`
-      ).all();
+      const cat = url.searchParams.get("category");
+      let rows;
+      if (cat) {
+        rows = await env.DB.prepare(
+          `SELECT p.id, p.slug, p.title, p.category, p.cover_image_url, p.created_at, u.display_name as author_name
+           FROM posts p JOIN users u ON u.id = p.author_id
+           WHERE p.category = ?
+           ORDER BY p.created_at DESC LIMIT 50`
+        )
+          .bind(cat)
+          .all();
+      } else {
+        rows = await env.DB.prepare(
+          `SELECT p.id, p.slug, p.title, p.category, p.cover_image_url, p.created_at, u.display_name as author_name
+           FROM posts p JOIN users u ON u.id = p.author_id
+           ORDER BY p.created_at DESC LIMIT 50`
+        ).all();
+      }
       return json(rows.results);
     }
 
@@ -348,24 +607,56 @@ export default {
       if (!user) return json({ error: "Chua dang nhap" }, 401);
       const body = await req.json();
       const title = (body.title || "").trim();
-      const content_html = body.content_html || "";
-      const category = body.category || "Tin tức";
+      const content_html = sanitizeHtml(body.content_html || "");
+      const category = (body.category || "Tin tức").trim();
       if (!title) return json({ error: "Thieu tieu de" }, 400);
       let slug = slugify(title);
       const exists = await env.DB.prepare("SELECT id FROM posts WHERE slug = ?").bind(slug).first();
       if (exists) slug = slug + "-" + Date.now().toString(36);
-      await env.DB.prepare(
+      const res = await env.DB.prepare(
         `INSERT INTO posts (slug, title, category, content_html, cover_image_url, author_id)
          VALUES (?, ?, ?, ?, ?, ?)`
-      ).bind(slug, title, category, content_html, body.cover_image_url || null, user.id).run();
-      return json({ ok: true, slug });
+      )
+        .bind(slug, title, category, content_html, body.cover_image_url || null, user.id)
+        .run();
+      return json({ ok: true, id: res.meta?.last_row_id || null, slug });
     }
 
-    const delMatch = path.match(/^\/api\/posts\/(\d+)$/);
-    if (delMatch && req.method === "DELETE") {
+    const postIdMatch = path.match(/^\/api\/posts\/(\d+)$/);
+    if (postIdMatch && req.method === "GET") {
       const user = await getSessionUser(req, env);
       if (!user) return json({ error: "Chua dang nhap" }, 401);
-      const postId = Number(delMatch[1]);
+      const postId = Number(postIdMatch[1]);
+      const post = await env.DB.prepare("SELECT * FROM posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Khong tim thay" }, 404);
+      if (user.role !== "admin" && post.author_id !== user.id) return json({ error: "Khong co quyen" }, 403);
+      return json(post);
+    }
+
+    if (postIdMatch && req.method === "PUT") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const postId = Number(postIdMatch[1]);
+      const post = await env.DB.prepare("SELECT author_id, slug FROM posts WHERE id = ?").bind(postId).first();
+      if (!post) return json({ error: "Khong tim thay" }, 404);
+      if (user.role !== "admin" && post.author_id !== user.id) return json({ error: "Khong co quyen" }, 403);
+      const body = await req.json();
+      const title = (body.title || "").trim();
+      const content_html = sanitizeHtml(body.content_html || "");
+      const category = (body.category || "Tin tức").trim();
+      if (!title) return json({ error: "Thieu tieu de" }, 400);
+      await env.DB.prepare(
+        `UPDATE posts SET title = ?, category = ?, content_html = ?, cover_image_url = ?, updated_at = datetime('now') WHERE id = ?`
+      )
+        .bind(title, category, content_html, body.cover_image_url || null, postId)
+        .run();
+      return json({ ok: true, id: postId, slug: post.slug });
+    }
+
+    if (postIdMatch && req.method === "DELETE") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const postId = Number(postIdMatch[1]);
       const post = await env.DB.prepare("SELECT author_id FROM posts WHERE id = ?").bind(postId).first();
       if (!post) return json({ error: "Khong tim thay" }, 404);
       if (user.role !== "admin" && post.author_id !== user.id) return json({ error: "Khong co quyen" }, 403);
@@ -373,18 +664,125 @@ export default {
       return json({ ok: true });
     }
 
-    // ---- render bai viet dong ----
+    // ---- API: Media upload (R2 first, D1 fallback) ----
+    if (path === "/api/upload" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await req.json();
+      const contentType = body.content_type || "image/webp";
+      const allowed = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif" };
+      const ext = allowed[contentType];
+      if (!ext) return json({ error: "Chi ho tro anh webp/jpg/png/gif" }, 400);
+      const b64 = body.data_base64 || "";
+      if (!b64) return json({ error: "Thieu du lieu anh" }, 400);
+      const bytes = base64ToBytes(b64);
+      const maxBytes = env.MEDIA ? 5 * 1024 * 1024 : 1500 * 1024;
+      if (bytes.byteLength > maxBytes) return json({ error: "Anh qua lon (toi da 1.5MB)" }, 400);
+      const ym = new Date().toISOString().slice(0, 7);
+      const key = `posts/${ym}/${randomToken(8)}.${ext}`;
+      if (env.MEDIA) {
+        await env.MEDIA.put(key, bytes, { httpMetadata: { contentType } });
+        return json({ ok: true, url: `/media/${key}`, storage: "r2" });
+      }
+      await env.DB.prepare(
+        "INSERT INTO media (key, content_type, data, size_bytes, author_id) VALUES (?, ?, ?, ?, ?)"
+      )
+        .bind(key, contentType, b64, bytes.byteLength, user.id)
+        .run();
+      return json({ ok: true, url: `/media/${key}`, storage: "d1" });
+    }
+
+    if (path.startsWith("/media/") && req.method === "GET") {
+      const key = path.slice("/media/".length);
+      if (!key || key.includes("..")) return new Response("Not found", { status: 404 });
+      if (env.MEDIA) {
+        const obj = await env.MEDIA.get(key);
+        if (obj) {
+          return new Response(obj.body, {
+            headers: {
+              "Content-Type": obj.httpMetadata?.contentType || "image/webp",
+              "Cache-Control": "public, max-age=31536000, immutable",
+            },
+          });
+        }
+      }
+      const row = await env.DB.prepare("SELECT content_type, data FROM media WHERE key = ?").bind(key).first();
+      if (!row) return new Response("Not found", { status: 404 });
+      return new Response(base64ToBytes(row.data), {
+        headers: {
+          "Content-Type": row.content_type,
+          "Cache-Control": "public, max-age=31536000, immutable",
+        },
+      });
+    }
+
+    // ---- API: Zalo / Shopee Click Tracking ----
+    if (path === "/api/track" && req.method === "POST") {
+      try {
+        const body = await req.json();
+        const channel = body.channel === "shopee" ? "shopee" : body.channel === "zalo" ? "zalo" : null;
+        if (!channel) return json({ error: "Invalid channel" }, 400);
+        const productName = String(body.product_name || "").slice(0, 180);
+        const pagePath = String(body.page_path || "").slice(0, 180);
+        await env.DB.prepare("INSERT INTO cta_clicks (channel, product_name, page_path) VALUES (?, ?, ?)")
+          .bind(channel, productName, pagePath)
+          .run();
+        return json({ ok: true });
+      } catch (_) {
+        return json({ ok: false }, 400);
+      }
+    }
+
+    if (path === "/api/stats" && req.method === "GET") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const summary7 = await env.DB.prepare(
+        `SELECT
+          SUM(CASE WHEN channel='zalo' THEN 1 ELSE 0 END) as zalo_7d,
+          SUM(CASE WHEN channel='shopee' THEN 1 ELSE 0 END) as shopee_7d
+         FROM cta_clicks WHERE created_at >= datetime('now', '-7 days')`
+      ).first();
+      const summary30 = await env.DB.prepare(
+        `SELECT
+          SUM(CASE WHEN channel='zalo' THEN 1 ELSE 0 END) as zalo_30d,
+          SUM(CASE WHEN channel='shopee' THEN 1 ELSE 0 END) as shopee_30d
+         FROM cta_clicks WHERE created_at >= datetime('now', '-30 days')`
+      ).first();
+      const top = await env.DB.prepare(
+        `SELECT product_name,
+          SUM(CASE WHEN channel='zalo' THEN 1 ELSE 0 END) as zalo_cnt,
+          SUM(CASE WHEN channel='shopee' THEN 1 ELSE 0 END) as shopee_cnt,
+          COUNT(*) as total_cnt
+         FROM cta_clicks
+         WHERE created_at >= datetime('now', '-30 days') AND product_name != ''
+         GROUP BY product_name
+         ORDER BY total_cnt DESC LIMIT 20`
+      ).all();
+      return json({
+        zalo_7d: summary7?.zalo_7d || 0,
+        shopee_7d: summary7?.shopee_7d || 0,
+        zalo_30d: summary30?.zalo_30d || 0,
+        shopee_30d: summary30?.shopee_30d || 0,
+        top_products: top.results || [],
+      });
+    }
+
+    // ---- Render dynamic post with shared Flatsome shell ----
     const postSlugMatch = path.match(/^\/bai-viet\/([a-z0-9-]+)$/);
     if (postSlugMatch) {
       const slug = postSlugMatch[1];
       const post = await env.DB.prepare(
         `SELECT p.*, u.display_name as author_name FROM posts p JOIN users u ON u.id = p.author_id WHERE slug = ?`
-      ).bind(slug).first();
+      )
+        .bind(slug)
+        .first();
       if (!post) return new Response("Khong tim thay bai viet", { status: 404 });
-      return new Response(postPage(post), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      return new Response(postPage(post, url.origin), {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
     }
 
-    // ---- API: users (admin only) ----
+    // ---- API: Users (admin only) ----
     if (path === "/api/users" && req.method === "GET") {
       const user = await getSessionUser(req, env);
       if (!user || user.role !== "admin") return json({ error: "Khong co quyen" }, 403);
@@ -403,9 +801,9 @@ export default {
       const dup = await env.DB.prepare("SELECT id FROM users WHERE username = ?").bind(username).first();
       if (dup) return json({ error: "Ten dang nhap da ton tai" }, 409);
       const hash = await sha256(password);
-      await env.DB.prepare(
-        "INSERT INTO users (username, password_hash, display_name, role) VALUES (?, ?, ?, 'staff')"
-      ).bind(username, hash, display_name).run();
+      await env.DB.prepare("INSERT INTO users (username, password_hash, display_name, role) VALUES (?, ?, ?, 'staff')")
+        .bind(username, hash, display_name)
+        .run();
       return json({ ok: true });
     }
 
@@ -416,7 +814,9 @@ export default {
       const targetId = Number(toggleMatch[1]);
       const target = await env.DB.prepare("SELECT active, role FROM users WHERE id = ?").bind(targetId).first();
       if (!target || target.role === "admin") return json({ error: "Khong hop le" }, 400);
-      await env.DB.prepare("UPDATE users SET active = ? WHERE id = ?").bind(target.active ? 0 : 1, targetId).run();
+      await env.DB.prepare("UPDATE users SET active = ? WHERE id = ?")
+        .bind(target.active ? 0 : 1, targetId)
+        .run();
       return json({ ok: true });
     }
 
@@ -425,7 +825,6 @@ export default {
       return json(user || null);
     }
 
-    // ---- API: tu doi mat khau (ca admin va staff) ----
     if (path === "/api/change-password" && req.method === "POST") {
       const user = await getSessionUser(req, env);
       if (!user) return json({ error: "Chua dang nhap" }, 401);
@@ -442,7 +841,7 @@ export default {
       return json({ ok: true });
     }
 
-    // ---- fallback: static site tinh cu ----
+    // ---- fallback: static site ----
     return env.ASSETS.fetch(req);
   },
 };

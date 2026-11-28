@@ -1,44 +1,31 @@
 # .ai/STATE.md — Hot-state handoff
 
-**Checkpoint:** cb372b3 — Remove hacked spam categories (2026-11-23)
-**Domain live:** main.mastercareforpet.com (Cloudflare Worker `mastercareforpet-site`)
-**Domain goc (KHONG DONG VAO):** mastercareforpet.com — WordPress con hack, user chot bo qua
+**Checkpoint:** Plan B Phase 1-3 deployed (2026-11-28)
+**Domain live:** main.mastercareforpet.com (Cloudflare Worker `mastercareforpet-site`, Version `1e98bf6b`)
+**Domain goc (KHONG DONG VAO):** mastercareforpet.com — WordPress con hack, cho DNS cut-over sau khi on
 
-## 1. Phiên Hiện Tại
-- **Them `<br>` xuong dong ro rang cho khoi "Lien he chung toi" footer** (43 file): dia chi / Hotline / Hotline dai ly / Email / Ma so thue moi dung tach dong rieng (truoc do HTML source co dong trong nhung browser gop thanh 1 dong lien tuc vi thieu `<br>`). Script: `cms/patch_footer_linebreaks.py` (luu y: text source dung `\u00a0` non-breaking space sau dau `:`, khong phai space thuong). Verify: `<br>` count = 4/file, deploy xong, curl voi cache-buster `?v=timestamp` xac nhan server co ban moi (CDN cache 1h co the con tra ban cu toi thieu them 1 gio).
-- **Doi thong tin cong ty tren toan site** (43 file HTML, footer "Lien he chung toi" + 3 cho rieng le khac cau truc tai `lien-he.html`/`chinh-sach-bao-mat.html`/`chinh-sach-doi-tra.html`/`dieu-khoan.html`):
-  - Ten cong ty: CONG TY TNHH TNT ROYAL GROUP -> CONG TY TRACH NHIEM HUU HAN MASTERCAREFORPET.
-  - Dia chi dang ky: 26 Xo Viet Nghe Tinh, P.19, Q.Binh Thanh, TP.HCM -> 148 Nguyen Trai, Phuong Nha Trang, Tinh Khanh Hoa, Viet Nam.
-  - GPKD -> doi nhan thanh "Ma so thue: 4202050339" (theo yeu cau anh, khong giu nhan GPKD cu).
-  - Hotline (0776552555) GIU NGUYEN theo yeu cau anh (khong doi theo so trong ket qua tra cuu MST).
-  - Rieng `chinh-sach-thanh-toan.html`: doi luon TEN CHU TAI KHOAN NGAN HANG + ngan hang + STK (Vietcombank CN Ky Dong / TNT Royal Group / STK 1033852601 -> Techcombank / CONG TY TRACH NHIEM HUU HAN MASTERCAREFORPET / STK 889967979).
-  - Script: `cms/patch_update_company_info.py` (quet hang loat theo pattern chuan) + patch tay 3 bien the format khac (`lien-he.html`, `chinh-sach-bao-mat.html`, `chinh-sach-doi-tra.html`, `dieu-khoan.html` co case-insensitive khac "ROYAL GROUP" hoa/thuong).
-  - Verify: `search_files` case-insensitive toan repo cho "TNT ROYAL GROUP|26 Xo Viet Nghe Tinh|0317593623|1033852601|CN Ky Dong" = 0 match. Deploy xong, curl live xac nhan ten/dia chi/MST/STK moi hien dung, khong con "TNT ROYAL" o dau.
-- **Xoa section "TIN TUC MOI" GIA tren trang chu** (`index.html#section_937826189`): 3 the bai viet gia (cung noi dung spam da xoa khoi sidebar) + nut "Xem them san pham" lien sau. Xoa nguyen section (dong 2330-2459 cu). Script: `cms/patch_remove_homepage_fake_news_section.py`. Verify: section open/close 5/5, div open/close 491/491 (can bang). Deploy xong, curl live 0 match "Supply Chain Disruptions"/section id, section "GALLERY PHOTO" ke tiep van con nguyen.
-- **Xoa widget "Bai viet moi" (flatsome_recent_posts) chua 5 bai viet GIA do hack** (tieu de tieng Anh/Ukraina ve supply-chain/household-move/online-dating, link deu tro ve chinh trang hien tai, khong phai bai thuc) khoi sidebar — 30 file (root + posts/). Script: `cms/patch_remove_fake_recent_posts.py`. Verify: `git show HEAD:tin-tuc.html` li_open/li_close truoc 80/53 (lech 27, pre-existing WP export), sau 75/48 (van lech 27 — khong tao lech moi, dung giam 5 cap <li></li> cua 5 bai spam). Deploy xong, curl live 0 match "flatsome_recent_posts".
-- **tin-tuc.html: them khoi "Tin tuc moi"** fetch tu `/api/posts`, chen ngay dau vung noi dung chinh (truoc article tinh WordPress cu, giu nguyen article cu phia duoi). Chi sua 1 file `tin-tuc.html`, khong dong 29 file khac/widget sidebar lap.
-- Da deploy: `npx wrangler deploy` (dung bien `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` export tu `.env.cf` CF_API_TOKEN/CF_ACCOUNT_ID — ten bien trong .env.cf KHONG khop ten wrangler can, phai export lai).
-- Fix header responsive: icon hamburger mobile vo hinh (thieu CSS color cho `.mobile-nav.nav-left i`), menu rot dong 768-1024px (desktop nav + mobile nav cung hien). Fix bang 1 file override `assets/css/header-fix.css` + link chen vao 43 file HTML (khong sua file theme goc). Gỡ bằng cách xoá dòng `<link id='header-fix-css'...>` khỏi 43 file + xoá file CSS.
-- Xoa text loi "WooCommerce not Found" lo ra sidebar mobile menu (tan du export WP), 43 file.
-- Xoa 840 dong category rac hack (casino/gambling SEO poisoning: Donbet, Spinboss, Lizaro Casino, Allyspin...) khoi widget "Chuyen muc" sidebar, 30 file. Giu nguyen 8 category hop le (Bí quyết chăm sóc, Điểm bán đại lý/Petshop/Phòng khám, Kiến thức làm đẹp/thú cưng, Review sản phẩm, Tin tức).
-- Da so sanh voi WordPress goc qua REA/curl: xac nhan site goc dang bi hack that (spam SEO casino chiem /tin-tuc/, user gia "administrator1" an boi CSS `tr#user-52{display:none}`, hidden link cloaking toi celsius-casino.pro, Google Ads tag la chen rieng). Chi tiet: `.ai/sketches/hack-technical-detail.html`.
-- Setup Trio checkpoint (CodeGraph + AGENTS.md + .ai/STATE.md + PROJECT_STATE.json) lan dau cho repo nay.
+## 1. Phiên Hiện Tại (Phương án B: Brand/SEO + Zalo/Shopee + CMS D1/R2)
+- **Phase 1 — Dọn tàn dư hack & CTA Zalo/Shopee thật:**
+  - Gỡ `tr#user-52,tr#user_52{display:none!important}` và thẻ Google Ads lạ `AW-16763836858` khỏi cả `43/43` file HTML (`cms/patch_clean_hacker_tags.py`).
+  - Gỡ toàn bộ `#quick-order-modal` giả (kể cả bản trùng ở `index.html`, `dai-ly.html`), gỡ `handleQuickOrder(e)` và `flatsome-live-search.js` gọi `./wp-admin/admin-ajax.php` 404 (`cms/patch_zalo_shopee_cta.py`).
+  - Sửa `24` nút trên `index.html` + `24` nút trên `shop.html` thành **`Mua qua Zalo`**; sửa link lỗi `zalo.me/https://zalo.me/0793976525` ở `dai-ly.html`.
+  - Tạo [assets/js/site-cta.js](file:///d:/Projects_Hermes/mastercareforpet-site/assets/js/site-cta.js) gắn trên `43/43` file: bấm `Mua qua Zalo` tự copy tên+giá SP, hiện toast, gửi `sendBeacon('/api/track')`, mở `https://zalo.me/0776552555`; bấm Shopee cũng ghi tracking; form tìm kiếm mọi trang mở modal tìm kiếm chung (12 SP + 25 bài + `/api/posts`).
+- **Phase 2 — Nâng cấp CMS Worker & kết nối bài viết:**
+  - `cms/schema.sql`: thêm bảng `media` (fallback D1 khi R2 chưa bật) và `cta_clicks` (`zalo`/`shopee`), đã chạy remote migration lên D1 `mastercareforpet-cms` (5 bảng).
+  - `cms/src/index.js` + `cms/src/post-shell.js` (`cms/build_post_shell.py`): thêm sửa bài (`GET/PUT /api/posts/:id`), upload ảnh (`POST /api/upload`, `GET /media/*`, R2-first + D1 fallback, client nén `<canvas>` WebP), chống XSS (`escapeHtml`/`sanitizeHtml`), thống kê click (`POST /api/track`, `GET /api/stats`), và dùng chung Header/Footer Flatsome cho `/bai-viet/:slug`.
+  - Nối đủ `25` bài viết tĩnh `posts/*.html` vào `tin-tuc.html` (25), `kien-thuc-ve-thu-cung.html` (11), `bi-quyet-cham-soc.html` (14) kèm block `/api/posts` (`cms/patch_seo_and_posts_hub.py`).
+- **Phase 3 — SEO & Cut-over:**
+  - `cms/src/seo-routes.js` + `cms/wrangler.toml` (`run_worker_first = ["/sitemap.xml", "/robots.txt"]`): `301` redirect cho URL WordPress cũ (`/<slug>/` -> `/posts/<slug>.html`, `/cua-hang` -> `/shop.html`, ...), `410 Gone` cho `/wp-admin*`, `/wp-login.php`, `/xmlrpc.php`, `/wp-json*`, và `/sitemap.xml` + `/robots.txt` động theo `url.origin`.
+  - Chuẩn hóa `<link rel="canonical">` & `og:url` trên `43/43` file HTML.
 
-## 2. Bằng Chứng Kiểm Thử
-- `curl -sL main.mastercareforpet.com/posts/benh-parvo-o-cho.html` sau deploy → 0 match "Casino/Donbet/Allyspin", dung 8 cat-item hop le.
-- `grep -rl "Casino" --include="*.html"` tren repo → 0 ket qua (ngoai .ai/sketches bao cao).
-- Python check `<li>`/`<ul>` balance tren benh-parvo-o-cho.html, index.html, tin-tuc.html → can bang dung 100%.
-- browser_exec click hamburger mobile 414px → menu mo dung, 4 muc, khong con "WooCommerce not Found".
-- codegraph sync: 21 files, 281 nodes, 4035 edges — chua co test suite tu dong (du an khong co package.json/pytest, la site tinh + 1 Worker script).
+## 2. Bằng Chứng Kiểm Thử (sau deploy Version `1e98bf6b`)
+- `/benh-parvo-o-cho/` -> `HTTP 301` -> `/posts/benh-parvo-o-cho.html`; `/cua-hang` -> `HTTP 301` -> `/shop.html`; `/wp-admin/` & `/wp-login.php` -> `HTTP 410`.
+- `/sitemap.xml` -> `HTTP 200` (43 `<url>` dùng `https://main.mastercareforpet.com/`); `/robots.txt` -> `HTTP 200`.
+- `/?v=planb2`, `/shop?v=planb2`, `/tin-tuc?v=planb2`, `/kien-thuc-ve-thu-cung?v=planb2`, `/bi-quyet-cham-soc?v=planb2`, `/posts/benh-parvo-o-cho?v=planb2` -> `HTTP 200`, `0` match `AW-16763836858`/`user-52`/`quick-order-modal`/`admin-ajax.php`, `MuaQuaZalo=24` trên home & shop, `mc-static-archive` có mặt trên cả 3 trang hub.
+- `/quan-tri` -> `HTTP 200`, `/api/posts` -> `HTTP 200`, `/api/track` (invalid test) -> `HTTP 400`.
+- `wrangler r2 bucket list` bị `Authentication error [code: 10000]` do token `.env.cf` thiếu quyền R2 / chưa bật R2 — tạm lưu ảnh vào D1 `media` (nén WebP client).
 
-## 3. Kien Truc Nhanh
-- Site tinh 29 trang root + `posts/*.html` (25 bai) — moi file tu chua full `<head>`/`<header>` (khong co template/include chung).
-- `cms/src/index.js` — Cloudflare Worker: route `/api/login`, `/api/logout`, `/api/me`, `/api/users` (admin only), `/api/posts` (CRUD + phan quyen admin/staff), `/bai-viet/:slug` (render dong tu D1), fallback serve static ASSETS (toan bo repo tru `.assetsignore`).
-- D1 database `mastercareforpet-cms`: 3 bang `users`/`posts`/`sessions`. Password SHA-256 hash, khong luu plaintext.
-- `cms/wrangler.toml`: `name = "mastercareforpet-site"` — deploy de vao WORKER DA CO SAN tu truoc (khong tao worker rieng) vi `main.mastercareforpet.com` da custom-domain-bind tu 2026-11-21.
-- Deploy: `cd cms && source ../.env.cf && export CLOUDFLARE_API_TOKEN="$CF_API_TOKEN" && export CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_ID" && npx wrangler deploy` (KHONG echo bien env ra terminal).
-
-## 4. Việc Tiếp Theo (chưa làm)
-- Admin CMS doi password tam `***REDACTED_OLD_TEMP_PASSWORD***` ngay qua UI moi (username `admin`, login tai `/quan-tri` -> tab "Doi mat khau").
-- Upload anh qua R2 (hien dung URL tinh).
-- Route `/shop/` dang dung file `shop.html` tinh — WordPress goc redirect loi 301 ve "/", khong anh huong du an nay nhung can tu quyet dinh co can route /shop/ rieng khong.
+## 3. Việc Tiếp Theo (chưa làm)
+- **Admin CMS đổi mật khẩu tạm** `***REDACTED_OLD_TEMP_PASSWORD***` tại `/quan-tri` -> tab `Doi mat khau`.
+- *(Tùy chọn)* Bật R2 trên Cloudflare Dashboard + cấp quyền R2 cho token để tạo bucket `mastercareforpet-media` (code `/api/upload` & `/media/*` đã hỗ trợ sẵn `env.MEDIA`).
+- **Cut-over DNS:** Khi anh test ưng ý trên `main.mastercareforpet.com`, đổi domain `mastercareforpet.com` trỏ sang Worker này và cập nhật canonical `https://mastercareforpet.com/...`.

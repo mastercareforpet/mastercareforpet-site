@@ -32,28 +32,35 @@ button.export{margin-top:16px;border:1px solid #111827;background:#111827;color:
   .ai/checkpoints/PROJECT_STATE.json
   .ai/sketches/*.html            -- mockup/bao cao brainstorm, REA
   assets/css/header-fix.css      -- fix responsive header (khong sua theme goc)
-  *.html (29 trang root)         -- WordPress/Flatsome export, moi file tu chua head/header rieng
-  posts/*.html (25 bai)          -- bai viet, cung kieu tu chua
-  cms/src/index.js               -- Cloudflare Worker: auth + posts CRUD + render dong
-  cms/wrangler.toml              -- deploy target "mastercareforpet-site" (worker da ton tai, KHONG doi ten)
-  cms/schema.sql                 -- D1 schema: users/posts/sessions
-  cms/patch_*.py                 -- script migrate hang loat html (header-fix, xoa text loi, xoa spam category)
+  assets/js/site-cta.js          -- CTA Mua qua Zalo, Shopee tracking, tim kiem chung 43 trang
+  *.html (18 trang root)         -- WordPress/Flatsome/LadiPage export
+  posts/*.html (25 bai)          -- bai viet tinh da noi ve tin-tuc / kien-thuc / bi-quyet
+  cms/src/index.js               -- Cloudflare Worker: auth + posts CRUD + media upload + stats + SSR bai viet
+  cms/src/seo-routes.js          -- 301 Redirect URL WP cu, 410 wp-admin, /sitemap.xml & /robots.txt dong
+  cms/src/post-shell.js          -- Header/Footer Flatsome dung chung cho /bai-viet/:slug
+  cms/wrangler.toml              -- deploy target "mastercareforpet-site" (run_worker_first cho sitemap/robots)
+  cms/schema.sql                 -- D1 schema: users/posts/sessions/media/cta_clicks
+  cms/patch_*.py                 -- script migrate hang loat html
   scripts/generate_checkpoint.py -- cap nhat PROJECT_STATE.json
   tests/test_checkpoint_integrity.py
 </pre>
 
 <script>
-const ROADMAP_VERSION = "v1.0-2026-11-23-trio-checkpoint";
+const ROADMAP_VERSION = "v1.1-2026-11-28-plan-b";
 const DEFAULT_TASKS = [
   { id: "t1", cat: "SECURITY", title: "Phat hien + dọn 840 dong category spam hack (casino/gambling) khoi 30 file", done: true, note: "commit cb372b3" },
   { id: "t2", cat: "UI", title: "Fix icon hamburger mobile vo hinh + menu rot dong 768-1024px", done: true, note: "commit 09befc0, assets/css/header-fix.css" },
   { id: "t3", cat: "UI", title: "Xoa text loi 'WooCommerce not Found' lo trong sidebar mobile", done: true, note: "commit 0a24601" },
   { id: "t4", cat: "CMS", title: "Deploy CMS (login/posts CRUD/phan quyen admin-staff) vao main.mastercareforpet.com", done: true, note: "commit e73da8c, 5426d5a" },
-  { id: "t5", cat: "SETUP", title: "Setup Trio checkpoint (CodeGraph + AGENTS.md + STATE.md + PROJECT_STATE.json)", done: true, note: "phien hien tai" },
-  { id: "t6", cat: "CMS", title: "Doi password admin tam (***REDACTED_OLD_TEMP_PASSWORD***) + them nut doi password trong UI", done: false },
-  { id: "t7", cat: "CMS", title: "Upload anh qua Cloudflare R2 thay vi URL tinh", done: false },
-  { id: "t8", cat: "UI", title: "Quyet dinh co can route /shop/ rieng (WordPress goc dang 301 loi)", done: false },
-  { id: "t9", cat: "SECURITY", title: "(Tuy chon, user da tu choi) Don WordPress goc bi hack - can Plesk/hosting access", done: false, note: "user chot khong lam, chi ghi nhan" },
+  { id: "t5", cat: "SETUP", title: "Setup Trio checkpoint (CodeGraph + AGENTS.md + STATE.md + PROJECT_STATE.json)", done: true, note: "commit 6f9d48b" },
+  { id: "t6", cat: "SECURITY", title: "Xoa tag hacker AW-16763836858 & CSS an user-52 khoi 43/43 file HTML", done: true, note: "cms/patch_clean_hacker_tags.py" },
+  { id: "t7", cat: "UI", title: "Go form dat hang gia (#quick-order-modal), doi CTA thanh Mua qua Zalo + Shopee tracking + tim kiem chung", done: true, note: "assets/js/site-cta.js, cms/patch_zalo_shopee_cta.py" },
+  { id: "t8", cat: "CMS", title: "Them sua bai (PUT), upload anh WebP (/api/upload D1/R2), thong ke click Zalo/Shopee & Header/Footer cho /bai-viet/:slug", done: true, note: "cms/src/index.js, cms/src/post-shell.js" },
+  { id: "t9", cat: "SEO", title: "Noi du 25 bai viet tinh vao hub + them 301 Redirect URL WP cu + /sitemap.xml dong + chuan hoa canonical", done: true, note: "cms/src/seo-routes.js, cms/patch_seo_and_posts_hub.py" },
+  { id: "t10", cat: "CMS", title: "Doi password admin tam (***REDACTED_OLD_TEMP_PASSWORD***) tai /quan-tri -> Doi mat khau", done: false },
+  { id: "t11", cat: "CMS", title: "(Tuy chon) Bat R2 + cap quyen token de tao bucket mastercareforpet-media (hien dang luu anh WebP vao D1 media)", done: false },
+  { id: "t12", cat: "SEO", title: "Tro DNS mastercareforpet.com sang Worker khi test on dinh", done: false },
+  { id: "t13", cat: "SECURITY", title: "(Tuy chon, user da tu choi) Don WordPress goc bi hack", done: false, note: "user chot bo qua, thay han domain" },
 ];
 
 function loadTasks() {
