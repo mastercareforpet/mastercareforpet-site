@@ -3,6 +3,7 @@
 //   GET  /quan-tri                -> trang dang nhap / dashboard (static-ish, served inline)
 //   POST /api/login               -> { username, password } -> set cookie session
 //   POST /api/logout
+//   POST /api/change-password      (auth) -> doi mat khau cua chinh mình
 //   GET  /api/me                  -> thong tin user dang nhap
 //   GET  /api/users                (admin) -> danh sach nhan vien
 //   POST /api/users                (admin) -> tao tai khoan nhan vien
@@ -101,6 +102,7 @@ document.getElementById('f').addEventListener('submit', async (e) => {
 
 function dashboardPage(user) {
   const isAdmin = user.role === "admin";
+  const pwTabIndex = isAdmin ? 3 : 2;
   return `<!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><title>Quan tri - MasterCare For Pet</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -139,6 +141,7 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
     <button class="tab-btn active" onclick="showTab(0)">Viet bai moi</button>
     <button class="tab-btn" onclick="showTab(1)">Bai da dang</button>
     ${isAdmin ? '<button class="tab-btn" onclick="showTab(2)">Quan ly nhan vien</button>' : ""}
+    <button class="tab-btn" onclick="showTab(${pwTabIndex})">Doi mat khau</button>
   </div>
 
   <div class="panel active" id="p0">
@@ -173,6 +176,14 @@ a.del{color:#b91c1c;font-size:12px;cursor:pointer;}
     <div class="msg" id="userMsg"></div>
     <table id="usersTable"><tr><th>Tai khoan</th><th>Ho ten</th><th>Vai tro</th><th></th></tr></table>
   </div>` : ""}
+
+  <div class="panel" id="p${pwTabIndex}">
+    <label>Mat khau hien tai</label><input id="curPassword" type="password">
+    <label>Mat khau moi</label><input id="newPasswordSelf" type="password">
+    <label>Nhap lai mat khau moi</label><input id="newPasswordSelf2" type="password">
+    <button class="btn btn-primary" onclick="changePassword()">Doi mat khau</button>
+    <div class="msg" id="pwMsg"></div>
+  </div>
 </div>
 <script>
 function showTab(i){
@@ -243,6 +254,23 @@ async function loadUsers(){
 async function toggleUser(id){
   await fetch('/api/users/'+id+'/toggle', {method:'POST'});
   loadUsers();
+}
+async function changePassword(){
+  const current_password = document.getElementById('curPassword').value;
+  const new_password = document.getElementById('newPasswordSelf').value;
+  const new_password2 = document.getElementById('newPasswordSelf2').value;
+  const el = document.getElementById('pwMsg');
+  if(!current_password || !new_password){ el.style.color='#b91c1c'; el.textContent='Nhap day du mat khau'; return; }
+  if(new_password !== new_password2){ el.style.color='#b91c1c'; el.textContent='Mat khau moi nhap lai khong khop'; return; }
+  const r = await fetch('/api/change-password', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ current_password, new_password }) });
+  const d = await r.json();
+  if(r.ok){
+    el.style.color='#15803d'; el.textContent='Da doi mat khau thanh cong';
+    document.getElementById('curPassword').value=''; document.getElementById('newPasswordSelf').value=''; document.getElementById('newPasswordSelf2').value='';
+  } else {
+    el.style.color='#b91c1c'; el.textContent = d.error || 'Loi';
+  }
 }
 </script>
 </body></html>`;
@@ -395,6 +423,23 @@ export default {
     if (path === "/api/me") {
       const user = await getSessionUser(req, env);
       return json(user || null);
+    }
+
+    // ---- API: tu doi mat khau (ca admin va staff) ----
+    if (path === "/api/change-password" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await req.json();
+      const current_password = body.current_password || "";
+      const new_password = body.new_password || "";
+      if (!current_password || !new_password) return json({ error: "Thieu thong tin" }, 400);
+      if (new_password.length < 6) return json({ error: "Mat khau moi phai co it nhat 6 ky tu" }, 400);
+      const row = await env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(user.id).first();
+      const curHash = await sha256(current_password);
+      if (curHash !== row.password_hash) return json({ error: "Mat khau hien tai khong dung" }, 401);
+      const newHash = await sha256(new_password);
+      await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(newHash, user.id).run();
+      return json({ ok: true });
     }
 
     // ---- fallback: static site tinh cu ----
