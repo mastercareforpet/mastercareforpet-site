@@ -12,6 +12,9 @@
 - **Chuẩn hóa 25 bài viết `posts/*.html` (`cms/blog_articles_data.py`):**
   - Thay ruột bài trùng lặp cũ (`post-3521`) bằng **25 bài viết chuyên sâu riêng** khớp từng tiêu đề (bệnh Parvo, ung thư, suy thận, tiêu chảy, Poodle, cách tắm, trị ve rận, làm pate...), có ảnh bìa, hộp gợi ý sản phẩm dẫn nội bộ tới `../san-pham/<slug>.html` + `Mua qua Zalo` và 3 bài liên quan cuối bài.
 
+- **Trio 3-in-1 Checkpoint (`/trio`):**
+  - Cập nhật `scripts/generate_checkpoint.py` khớp `96` trang HTML (`18` root + `25` bài + `53` sản phẩm) và sinh sơ đồ kiến trúc Archify chuẩn showcase tại `.ai/checkpoints/diagrams/mastercare-architecture.html`.
+
 ## 2. Bằng Chứng Kiểm Thử (sau deploy Version `b66c5784`)
 - HTML tag balance: `28/28` file (`3` hub + `25` bài) `0` thẻ mở thừa.
 - Automated tests: `11/11` PASS (`tests/test_site_integrity.py` + `tests/test_checkpoint_integrity.py`, có `test_25_static_posts_have_unique_content`).

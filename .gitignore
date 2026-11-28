@@ -1,5 +1,7 @@
 .env.cf
 cms/.wrangler/
 .codegraph/
+.ai/scratch/
+.archify/
 __pycache__/
 .pytest_cache/

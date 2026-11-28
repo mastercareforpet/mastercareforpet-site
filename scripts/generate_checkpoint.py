@@ -104,15 +104,15 @@ def main():
         "architecture_layers": [
             {
                 "layer": "static-site",
-                "desc": "18 root *.html pages + posts/*.html (25 articles) = 43 html files. Shared CTA/search via assets/js/site-cta.js and responsive fix via assets/css/header-fix.css.",
+                "desc": "18 root *.html + 25 unique posts/*.html + 53 product pages san-pham/*.html = 96 HTML files. Unified search, Zalo quick-order, 5-group ?cat= tabs via assets/js/site-cta.js; rebuilt by cms/sync_shopee_products.py & cms/build_news_and_posts.py.",
             },
             {
                 "layer": "header-fix-override",
-                "desc": "assets/css/header-fix.css linked into all 43 html files (root+posts) to fix invisible mobile hamburger icon and 768-1024px nav overlap, without touching original theme CSS.",
+                "desc": "assets/css/header-fix.css linked across all 96 HTML files (root + posts + san-pham) for responsive nav/mobile drawer, product detail layout, Option B news hubs, and Login buttons.",
             },
             {
                 "layer": "cms-worker",
-                "desc": "cms/src/index.js + seo-routes.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/bai-viet/:slug (shared Flatsome shell),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes.",
+                "desc": "cms/src/index.js + seo-routes.js + product-slugs.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD+draft/publish),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/quan-tri,/bai-viet/:slug,/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes.",
             },
             {
                 "layer": "d1-database",
@@ -120,11 +120,12 @@ def main():
             },
         ],
         "guided_tour": [
-            "1. cms/wrangler.toml — deploy target name MUST stay 'mastercareforpet-site' (existing worker bound to main.mastercareforpet.com custom domain). Deploy: cd cms && source ../.env.cf && npx wrangler deploy",
-            "2. cms/src/index.js — all CMS logic: auth, posts CRUD, permission checks (admin can delete any post, staff only own).",
-            "3. assets/css/header-fix.css — responsive header fixes, linked via <link id='header-fix-css'> right after flatsome-style-css in every html file.",
-            "4. cms/patch_*.py — one-off migration scripts used to bulk-edit all html files (header fix injection, WooCommerce text removal, spam category removal). Re-run pattern: read targets via pathlib glob on root *.html + posts/*.html.",
-            "5. .ai/sketches/*.html — Archify/brainstorm mockups and investigation reports (REA comparison, hack technical detail). Not served; reference only.",
+            "1. cms/wrangler.toml — deploy target name MUST stay 'mastercareforpet-site' (existing worker bound to main.mastercareforpet.com custom domain). Deploy: cd cms && npx wrangler deploy (with ../.env.cf loaded).",
+            "2. cms/src/index.js & seo-routes.js — CMS auth, posts CRUD/draft/preview, D1 media upload, Zalo/Shopee click stats, leads, /sitemap.xml & 301 redirects.",
+            "3. cms/sync_shopee_products.py & cms/product_descriptions.py — generates 5-group catalog grids on index.html/shop.html, 53 local san-pham/*.html pages, header Sản phẩm dropdown, STATIC_SEARCH_ITEMS & cms/src/product-slugs.js.",
+            "4. cms/build_news_and_posts.py & cms/blog_articles_data.py — Option B news hubs (tin-tuc, kien-thuc-ve-thu-cung, bi-quyet-cham-soc), 25 unique posts/*.html articles, and rebuilds cms/src/post-shell.js via build_post_shell.py.",
+            "5. assets/css/header-fix.css & assets/js/site-cta.js — responsive UI overrides, product/news styling, search modal, Zalo CTA & ?cat= filter (bump ?v= across HTML files on edits).",
+            "6. .ai/checkpoints/diagrams/mastercare-architecture.html — validated Archify showcase architecture diagram of the 4-layer stack.",
         ],
         "codegraph_commands": [
             "codegraph callers <symbol>",
@@ -137,8 +138,9 @@ def main():
             ".env.cf holds real Cloudflare account id + API token — gitignored, never print/commit.",
         ],
         "do_not_read_bulk": [
-            "posts/*.html (25 files, ~2000 lines each, inline CSS/JS from WP export)",
-            "*.html at repo root (29 files, same reason)",
+            "posts/*.html (25 unique static articles — inspect via targeted grep or cms/blog_articles_data.py)",
+            "san-pham/*.html (53 product pages — generated from cms/sync_shopee_products.py & cms/shopee-products.json)",
+            "*.html at repo root (18 pages, Flatsome wrapper ~100-290KB each)",
             ".env.cf",
         ],
     }
