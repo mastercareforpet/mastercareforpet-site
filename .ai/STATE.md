@@ -1,8 +1,18 @@
 # .ai/STATE.md — Hot-state handoff
 
-**Checkpoint:** Posts D1 Migration, SSR `/posts/*.html` & CMS Editor Fix (2026-12-02)
-**Domain live:** main.mastercareforpet.com (Cloudflare Worker `mastercareforpet-site`, Version `52f0c67c-2916-4dff-9a49-ef69975912b8`)
-**Domain goc (KHONG DONG VAO):** mastercareforpet.com — WordPress con hack, cho DNS cut-over sau khi on
+**Checkpoint:** Bao mat khan cap - Doi mat khau admin CMS + xoa khoi git history (2026-12-13)
+**Domain live:** mastercareforpet.com (Cloudflare Worker `mastercareforpet-site`) — DNS cut-over DA XONG, domain goc da tro thang vao Worker nay, khong con WordPress cu.
+**Domain phu:** main.mastercareforpet.com (preview/staging cu, worker cung code).
+
+## 0. Phien 2026-12-13 — Doi mat khau admin CMS bi lo plaintext + xoa khoi git history
+- **Van de (phat hien khi ra soat ban giao):** `.ai/STATE.md` cac commit cu tung ghi mat khau tam CMS admin dang plaintext, bi commit len GitHub public repo `mastercareforpet/mastercareforpet-site`.
+- **Fix:**
+  - Doi mat khau admin tren D1 production that (`UPDATE users SET password_hash = ...` voi hash PBKDF2 moi qua `hashPassword()` co san trong `cms/src/security.js`), da xac minh dang nhap thanh cong qua `POST /api/login` tren `mastercareforpet.com` (tra `{"ok":true}`).
+  - Backup toan bo `.git` truoc khi sua (`mastercareforpet-site.bak_before_filter_repo_<timestamp>` canh thu muc goc).
+  - Dung `git-filter-repo --replace-text` xoa chuoi mat khau cu khoi toan bo 31 commit lich su; xac minh `git log --all -p -S "<mat khau cu>"` tra ve 0 ket qua ca local lan remote sau khi force-push.
+  - Force-push `origin master` (dung tai khoan GitHub `mastercareforpet`, la owner that cua org, qua `gh auth switch` + `gh auth setup-git`).
+- **Mat khau moi:** da gui rieng cho anh qua kenh bao mat, KHONG ghi trong file nay hay bat ky noi nao trong repo.
+- **Con lai:** chua ro bam `/quan-tri` co con session cu nao hop le khong (`UPDATE users` khong tu dong revoke session đang active) — nen doi mat khau xong anh dang nhap lai mot lan de chac chan.
 
 ## 1. Phiên Hiện Tại (Đồng bộ 25 bài viết lên D1 + Sửa toàn bộ luồng Viết/Sửa/Danh sách bài viết)
 - **Seed đủ 25 bài viết cũ vào D1 `posts` (`cms/seed_posts_to_d1.py`, `cms/migrations/20261202_seed_25_posts.sql`):**
@@ -28,6 +38,6 @@
 - Live check `main.mastercareforpet.com`: `/api/posts` trả đủ `25` bài, `/posts/benh-parvo-o-cho.html` trả 200 SSR HTML với canonical chuẩn, `/sitemap.xml` đủ `96` URL không trùng.
 
 ## 3. Việc Tiếp Theo (chưa làm)
-- **Admin CMS đổi mật khẩu tạm** tại `/quan-tri` -> tab `Đổi mật khẩu` (nếu chưa đổi).
 - *(Tùy chọn)* Bật R2 + cấp quyền R2 cho token để tạo bucket `mastercareforpet-media`.
-- **Cut-over DNS:** Khi anh test ưng ý trên `main.mastercareforpet.com`, trỏ domain `mastercareforpet.com` sang Worker này.
+- Scan toàn bộ repo (git history + working tree) bằng gitleaks/trufflehog cho các secret khác chưa phát hiện (API key, token thứ 2 cấp).
+- Clone-lại fresh từ GitHub ở máy khác để xác nhận force-push không làm vỡ workflow CI/CD nào đang dùng SHA cũ.
