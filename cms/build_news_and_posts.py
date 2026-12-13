@@ -95,6 +95,7 @@ def render_hub_right_col(items: list[dict], heading: str, subtitle: str, cat_fil
         else '<div class="mc-load-more-wrap" id="mc-hub-more-wrap" style="display:none;"><button type="button" id="mc-hub-load-more"></button></div>'
     )
 
+    legacy_slugs_js = json.dumps([a["slug"] for a in BLOG_ARTICLES], ensure_ascii=False)
     return f"""\t<div class="large-9 col medium-col-first">
 \t\t<div class="mc-news-head">
 \t\t\t<h1>{html.escape(heading)}</h1>
@@ -112,6 +113,9 @@ def render_hub_right_col(items: list[dict], heading: str, subtitle: str, cat_fil
 (function(){{
   var PAGE_SIZE = {page_size};
   var shownLimit = PAGE_SIZE;
+  var LEGACY_SLUGS = {legacy_slugs_js};
+  var legacySet = Object.create(null);
+  LEGACY_SLUGS.forEach(function(s){{ legacySet[s] = true; }});
   var listEl = document.getElementById("mc-news-list");
   var searchEl = document.getElementById("mc-hub-search");
   var statusEl = document.getElementById("mc-hub-status");
@@ -167,34 +171,39 @@ def render_hub_right_col(items: list[dict], heading: str, subtitle: str, cat_fil
     return (div.textContent || div.innerText || "").replace(/\\s+/g, " ").trim();
   }}
 
-  fetch("{api_url}").then(function(r){{ return r.ok ? r.json() : []; }}).then(function(items){{
+  fetch("{api_url}").then(function(r){{ return r.ok ? r.json() : null; }}).then(function(items){{
     if (!Array.isArray(items) || !items.length) return;
-    items.slice().reverse().forEach(function(p) {{
+    listEl.innerHTML = "";
+    items.forEach(function(p) {{
+      var href = legacySet[p.slug] ? ("/posts/" + p.slug + ".html") : ("/bai-viet/" + p.slug);
       var card = document.createElement("article");
       card.className = "mc-hcard";
-      var excerpt = stripHtml(p.content).slice(0, 150);
-      if (excerpt.length >= 145) excerpt += "...";
-      card.setAttribute("data-search", ((p.title || "") + " " + excerpt + " " + (p.category || "")).toLowerCase());
+      var rawPreview = p.meta_description || stripHtml(p.content_preview || p.content || "");
+      var excerpt = rawPreview.slice(0, 155);
+      if (excerpt.length >= 150 && !p.meta_description) excerpt += "...";
+      card.setAttribute("data-search", ((p.title || "") + " " + excerpt + " " + (p.category || "") + " " + (p.focus_keyword || "")).toLowerCase());
 
       var aThumb = document.createElement("a");
       aThumb.className = "mc-hcard-thumb";
-      aThumb.href = "/bai-viet/" + p.slug;
+      aThumb.href = href;
       aThumb.title = p.title || "";
       var img = document.createElement("img");
-      img.src = p.cover_image || "assets/images/banner-website-2.jpg";
-      img.alt = p.title || "";
+      img.src = p.cover_image_url || p.cover_image || "/assets/images/banner-website-2.jpg";
+      img.alt = p.cover_image_alt || p.title || "";
       img.loading = "lazy";
       aThumb.appendChild(img);
 
       var body = document.createElement("div");
       body.className = "mc-hcard-body";
       var tag = document.createElement("span");
-      tag.className = "mc-cat-tag mc-cat-cms";
-      tag.textContent = (p.category || "Tin tức") + " · Mới cập nhật";
+      var catName = p.category || "Tin tức";
+      var catCls = catName === "{KNOWLEDGE_CAT}" ? "mc-cat-knowledge" : (catName === "{CARE_CAT}" ? "mc-cat-care" : "mc-cat-cms");
+      tag.className = "mc-cat-tag " + catCls;
+      tag.textContent = catName;
       var h3 = document.createElement("h3");
       h3.className = "mc-hcard-title";
       var aTitle = document.createElement("a");
-      aTitle.href = "/bai-viet/" + p.slug;
+      aTitle.href = href;
       aTitle.textContent = p.title || "";
       h3.appendChild(aTitle);
       var ex = document.createElement("p");
@@ -203,10 +212,10 @@ def render_hub_right_col(items: list[dict], heading: str, subtitle: str, cat_fil
       var foot = document.createElement("div");
       foot.className = "mc-hcard-foot";
       var meta = document.createElement("span");
-      meta.textContent = (p.author_name || "MasterCare") + (p.created_at ? " · " + p.created_at.slice(0, 10) : "");
+      meta.textContent = (p.author_name || "MasterCare For Pet") + (p.created_at ? " · " + p.created_at.slice(0, 10) : "");
       var more = document.createElement("a");
       more.className = "mc-hcard-more";
-      more.href = "/bai-viet/" + p.slug;
+      more.href = href;
       more.textContent = "Đọc tiếp →";
       foot.appendChild(meta);
       foot.appendChild(more);
@@ -217,7 +226,7 @@ def render_hub_right_col(items: list[dict], heading: str, subtitle: str, cat_fil
       body.appendChild(foot);
       card.appendChild(aThumb);
       card.appendChild(body);
-      listEl.insertBefore(card, listEl.firstChild);
+      listEl.appendChild(card);
     }});
     refreshView();
   }}).catch(function(){{}});
@@ -326,14 +335,60 @@ def main() -> None:
         p.write_text(replace_main_inner(txt, sb, col9), encoding="utf-8")
         print(f"Updated hub {fn}: {len(items)} cards")
 
+    import sys
+    if "--hubs-only" in sys.argv:
+        return
+
     for art in BLOG_ARTICLES:
         p = ROOT / "posts" / f"{art['slug']}.html"
         txt = p.read_text(encoding="utf-8")
         meta_desc = html.escape(art["excerpt"], quote=True)
-        txt = re.sub(r'<meta\s+name="description"[^>]*>', "", txt, flags=re.I)
-        txt = re.sub(r'<meta\s+property="og:title"[^>]*>', f'<meta property="og:title" content="{html.escape(art["title"], quote=True)} - MasterCare For Pet" />', txt, flags=re.I)
-        txt = re.sub(r'<meta\s+property="og:description"[^>]*>', f'<meta property="og:description" content="{meta_desc}" />', txt, flags=re.I)
-        txt = txt.replace("</head>", f'<meta name="description" content="{meta_desc}" />\n</head>', 1)
+        title_esc = html.escape(art["title"], quote=True)
+        canon_url = f"https://main.mastercareforpet.com/posts/{art['slug']}.html"
+        img_url = f"https://main.mastercareforpet.com/{art['img']}"
+        txt = re.sub(r'<meta\s+name="description"[^>]*>\s*', "", txt, flags=re.I)
+        txt = re.sub(r'<meta\s+property="og:[^"]*"[^>]*>\s*', "", txt, flags=re.I)
+        txt = re.sub(r'<meta\s+name="twitter:[^"]*"[^>]*>\s*', "", txt, flags=re.I)
+        txt = re.sub(r'<script\s+type="application/ld\+json"\s+data-mc-seo="1">[\s\S]*?</script>\s*', "", txt, flags=re.I)
+
+        ld_article = {
+            "@context": "https://schema.org",
+            "@type": "Article",
+            "headline": art["title"],
+            "description": art["excerpt"],
+            "image": [img_url],
+            "mainEntityOfPage": {"@type": "WebPage", "@id": canon_url},
+            "author": {"@type": "Organization", "name": "MasterCare For Pet"},
+            "publisher": {
+                "@type": "Organization",
+                "name": "MasterCare For Pet",
+                "logo": {"@type": "ImageObject", "url": "https://main.mastercareforpet.com/assets/images/Logo-MasterCare-For-Pet-Moi-09-1024x512.png"},
+            },
+        }
+        ld_breadcrumb = {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Trang chủ", "item": "https://main.mastercareforpet.com/"},
+                {"@type": "ListItem", "position": 2, "name": "Tin tức", "item": "https://main.mastercareforpet.com/tin-tuc.html"},
+                {"@type": "ListItem", "position": 3, "name": art["cat"], "item": f"https://main.mastercareforpet.com/{art['cat_hub']}"},
+                {"@type": "ListItem", "position": 4, "name": art["title"], "item": canon_url},
+            ],
+        }
+        ld_article_json = json.dumps(ld_article, ensure_ascii=False).replace("<", "\\u003c")
+        ld_breadcrumb_json = json.dumps(ld_breadcrumb, ensure_ascii=False).replace("<", "\\u003c")
+        seo_head = "\n".join([
+            f'<meta name="description" content="{meta_desc}" />',
+            '<meta property="og:type" content="article" />',
+            f'<meta property="og:title" content="{title_esc} - MasterCare For Pet" />',
+            f'<meta property="og:description" content="{meta_desc}" />',
+            f'<meta property="og:url" content="{html.escape(canon_url, quote=True)}" />',
+            f'<meta property="og:image" content="{html.escape(img_url, quote=True)}" />',
+            '<meta name="twitter:card" content="summary_large_image" />',
+            f'<script type="application/ld+json" data-mc-seo="1">{ld_article_json}</script>',
+            f'<script type="application/ld+json" data-mc-seo="1">{ld_breadcrumb_json}</script>',
+        ])
+        txt = txt.replace("</head>", f"{seo_head}\n</head>", 1)
         sb = render_sidebar(prefix="../", active_target=art["cat_hub"], counts=counts)
         col9 = build_article_right_col(art, by_slug=by_slug, prod_by_slug=prod_by_slug)
         p.write_text(replace_main_inner(txt, sb, col9), encoding="utf-8")

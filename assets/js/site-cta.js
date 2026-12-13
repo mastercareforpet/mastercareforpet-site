@@ -152,28 +152,66 @@
     { title: "Liên hệ MasterCare For Pet", url: "lien-he.html", type: "Thông tin", price: "" }
   ];
 
+  var PROD_CAT_LABELS = {
+    "sua-tam-nuoc-hoa": "Sữa tắm & Nước hoa",
+    "ve-ran-tai-mat": "Ve rận & Tai Mắt",
+    "hat-dinh-duong": "Hạt & Dinh dưỡng",
+    "banh-thuong-say-kho": "Bánh thưởng & Sấy khô",
+    "phu-kien": "Phụ kiện"
+  };
+
+  function formatVndClient(priceInt) {
+    var n = Math.max(0, Math.round(Number(priceInt) || 0));
+    if (!n) return "Liên hệ";
+    return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "₫";
+  }
+
+  function escHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   var dynamicLoaded = false;
   var allItems = STATIC_SEARCH_ITEMS.slice();
 
   function loadDynamicPosts(cb) {
     if (dynamicLoaded) { if (cb) cb(); return; }
     dynamicLoaded = true;
-    fetch("/api/posts")
-      .then(function (r) { return r.ok ? r.json() : []; })
-      .then(function (posts) {
-        if (Array.isArray(posts)) {
-          posts.forEach(function (p) {
-            allItems.unshift({
-              title: p.title,
-              url: "/bai-viet/" + p.slug,
-              type: p.category || "Tin tức",
-              price: ""
-            });
+    Promise.all([
+      fetch("/api/posts").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch("/api/products").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    ]).then(function (res) {
+      var posts = res[0];
+      var products = res[1];
+      if (Array.isArray(products) && products.length > 0) {
+        allItems = allItems.filter(function (it) {
+          return it.url.indexOf("san-pham/") !== 0 && it.url.indexOf("/san-pham/") !== 0;
+        });
+        var liveProds = products.map(function (pr) {
+          return {
+            title: pr.title,
+            url: "/san-pham/" + pr.slug + ".html",
+            type: PROD_CAT_LABELS[pr.category] || "Sản phẩm",
+            price: formatVndClient(pr.price_int)
+          };
+        });
+        allItems = liveProds.concat(allItems);
+      }
+      if (Array.isArray(posts)) {
+        posts.forEach(function (p) {
+          allItems.unshift({
+            title: p.title,
+            url: "/bai-viet/" + p.slug,
+            type: p.category || "Tin tức",
+            price: ""
           });
-        }
-        if (cb) cb();
-      })
-      .catch(function () { if (cb) cb(); });
+        });
+      }
+      if (cb) cb();
+    });
   }
 
   function ensureSearchModal() {
@@ -411,4 +449,116 @@
       applyCategoryTab(urlCat, true);
     }
   } catch (e) {}
+
+  // 5. Hydrate product grids on index.html & shop.html from D1 /api/products
+  function buildProductCardHtml(item) {
+    var tEsc = escHtml(item.title);
+    var hrefEsc = escHtml("/san-pham/" + item.slug + ".html");
+    var pEsc = escHtml(formatVndClient(item.price_int));
+    var rawImg = String(item.image_url || "").trim();
+    var imgSrc = rawImg ? (rawImg.charAt(0) === "/" || rawImg.indexOf("http") === 0 ? rawImg : "/" + rawImg) : "/assets/images/banner-website-2.jpg";
+    var imgEsc = escHtml(imgSrc);
+    var imgAttr = escHtml(imgSrc.replace(/^\//, ""));
+    return (
+      '<div class="col large-3 medium-6 small-6 col-product" style="padding: 10px;">' +
+        '<div class="col-inner">' +
+          '<div class="product-small box has-hover box-normal box-text-bottom" style="background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 3px 12px rgba(0,0,0,0.08); transition:transform 0.3s ease, box-shadow 0.3s ease;">' +
+            '<div class="box-image" style="position:relative; overflow:hidden;">' +
+              '<a href="' + hrefEsc + '" title="' + tEsc + '" style="display:block;">' +
+                '<img src="' + imgEsc + '" alt="' + tEsc + '" loading="lazy" decoding="async" style="width:100%; aspect-ratio:1/1; object-fit:cover; display:block; transition:transform 0.4s ease;" class="product-card-img" />' +
+              '</a>' +
+            '</div>' +
+            '<div class="box-text text-center" style="padding:15px 12px;">' +
+              '<div class="title-wrapper" style="min-height:44px; margin-bottom:8px;">' +
+                '<a href="' + hrefEsc + '" style="color:#222; font-weight:600; font-size:14px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; text-decoration:none;">' + tEsc + '</a>' +
+              '</div>' +
+              '<div class="price-wrapper" style="margin-bottom:12px;">' +
+                '<span class="price" style="color:#d32f2f; font-weight:700; font-size:16px;">' + pEsc + '</span>' +
+              '</div>' +
+              '<div class="product-buttons" style="display:flex; gap:6px; justify-content:center;">' +
+                '<a href="' + hrefEsc + '" class="button primary is-small" style="background:#1c3d5a; border-radius:6px; font-size:12px; padding:6px 10px; flex:1; text-align:center; color:#fff; text-decoration:none; display:inline-block;">Chi tiết</a>' +
+                '<button type="button" class="button secondary is-small btn-quick-order" data-name="' + tEsc + '" data-price="' + pEsc + '" data-img="' + imgAttr + '" style="background:#0068ff; border-radius:6px; font-size:12px; padding:6px 10px; flex:1; text-align:center; color:#fff; border:none; cursor:pointer;" title="Đặt mua nhanh qua Zalo 0776552555">Mua qua Zalo</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
+  if (document.getElementById("grid-sua-tam-nuoc-hoa")) {
+    fetch("/api/products")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (products) {
+        if (!Array.isArray(products) || !products.length) return;
+        var byCat = {};
+        Object.keys(PROD_CAT_LABELS).forEach(function (k) { byCat[k] = []; });
+        products.forEach(function (p) {
+          var c = byCat[p.category] ? p.category : "phu-kien";
+          byCat[c].push(p);
+        });
+        Object.keys(PROD_CAT_LABELS).forEach(function (cat) {
+          var grid = document.getElementById("grid-" + cat);
+          if (grid) {
+            grid.innerHTML = byCat[cat].map(buildProductCardHtml).join("");
+          }
+        });
+        document.querySelectorAll(".home-tab-btn").forEach(function (btn) {
+          var tgt = btn.getAttribute("data-target") || "all";
+          if (tgt === "all") {
+            btn.textContent = "⭐ Tất cả sản phẩm (" + products.length + ")";
+          } else if (PROD_CAT_LABELS[tgt]) {
+            btn.textContent = btn.textContent.replace(/\(\d+\)$/, "(" + byCat[tgt].length + ")");
+          }
+        });
+        var activeBtn = document.querySelector(".home-tab-btn.active");
+        var activeTarget = activeBtn ? (activeBtn.getAttribute("data-target") || "all") : "all";
+        applyCategoryTab(activeTarget, false);
+      })
+      .catch(function () {});
+  }
+
+  // Back to top button (script loads before the button markup near </body>,
+  // so wait for DOMContentLoaded instead of querying immediately)
+  function initBackToTop() {
+    var backToTopBtn = document.getElementById("mc-back-to-top");
+    if (!backToTopBtn) return;
+    var BASE_OFFSET = 20; // matches CSS `bottom` value
+    var SAFE_GAP = 20; // keep this much space below the button at all times
+    var lastFooterEl =
+      document.querySelector(".copyright-footer") ||
+      document.querySelector(".footer-wrapper");
+    var reposition = function () {
+      if (!lastFooterEl) return;
+      var footerRect = lastFooterEl.getBoundingClientRect();
+      // Distance from the viewport bottom up to the top of the very last
+      // footer line (e.g. the copyright bar). Measuring the real element
+      // instead of document.scrollHeight avoids off-by-a-few-px overlap
+      // caused by margin/line-height rounding.
+      var spaceBelowViewportBottom = window.innerHeight - footerRect.top;
+      var neededLift = spaceBelowViewportBottom + SAFE_GAP - BASE_OFFSET;
+      var offset = neededLift > 0 ? BASE_OFFSET + neededLift : BASE_OFFSET;
+      backToTopBtn.style.bottom = offset + "px";
+    };
+    var toggleBackToTop = function () {
+      if (window.scrollY > 400) {
+        backToTopBtn.classList.add("active");
+      } else {
+        backToTopBtn.classList.remove("active");
+      }
+      reposition();
+    };
+    window.addEventListener("scroll", toggleBackToTop, { passive: true });
+    window.addEventListener("resize", reposition);
+    toggleBackToTop();
+    backToTopBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initBackToTop);
+  } else {
+    initBackToTop();
+  }
 })();

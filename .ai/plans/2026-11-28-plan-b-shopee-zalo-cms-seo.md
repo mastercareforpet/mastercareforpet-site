@@ -83,6 +83,6 @@
 ---
 
 ## 4. Lưu ý an toàn & ngoài code
-- **Admin password:** Sau khi deploy, anh nhớ đổi mật khẩu tạm `***REDACTED_OLD_TEMP_PASSWORD***` tại `/quan-tri` -> tab `Doi mat khau` (nếu chưa đổi).
+- **Admin password:** Sau khi deploy, anh nhớ đổi mật khẩu tạm `[REDACTED]` tại `/quan-tri` -> tab `Doi mat khau` (nếu chưa đổi).
 - **R2 trên Cloudflare:** Nếu tài khoản Cloudflare chưa bật dịch vụ R2 lần đầu (Dashboard yêu cầu xác nhận phương thức thanh toán Free-tier 10GB), lệnh `wrangler r2 bucket create` sẽ báo lỗi cần anh bấm kích hoạt R2 1 lần trên Cloudflare Dashboard.
 - **LadiPage form (`dai-ly.html`, `xit-ve-ran.html`):** Hiện vẫn giữ nguyên form LadiPage gốc; nếu khi thay domain mà form LadiPage không gửi được, ta sẽ thay bằng `/api/leads` lưu D1 ở bước bổ sung.

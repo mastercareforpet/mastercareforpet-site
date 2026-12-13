@@ -20,7 +20,7 @@ const ROOT_SLUGS = [
   "xit-ve-ran",
 ];
 
-const POST_SLUGS = [
+export const POST_SLUGS = [
   "benh-parvo-o-cho",
   "cach-cap-cuu-cho-meo",
   "cach-cham-soc-cho-con-khoe-manh",
@@ -70,12 +70,18 @@ function xmlEscape(str) {
 export async function handleSeoAndRedirects(path, url, env) {
   const lower = path.toLowerCase();
 
-  // Block legacy WordPress attack/probe endpoints cleanly
+  // Block legacy WordPress attack/probe & secret-file endpoints cleanly
   if (
     lower === "/wp-login.php" ||
     lower === "/xmlrpc.php" ||
+    lower === "/wp-config.php" ||
     lower.startsWith("/wp-admin") ||
-    lower.startsWith("/wp-json")
+    lower.startsWith("/wp-json") ||
+    lower.startsWith("/wp-includes") ||
+    lower.startsWith("/wp-content") ||
+    lower.startsWith("/.env") ||
+    lower.startsWith("/.git") ||
+    lower.endsWith(".php")
   ) {
     return new Response("Gone", { status: 410 });
   }
@@ -99,14 +105,35 @@ export async function handleSeoAndRedirects(path, url, env) {
   if (path === "/sitemap.xml") {
     const urls = ["/"];
     for (const s of ROOT_SLUGS) urls.push(`/${s}.html`);
-    for (const s of POST_SLUGS) urls.push(`/posts/${s}.html`);
-    for (const s of PRODUCT_SLUGS) urls.push(`/san-pham/${s}.html`);
+    const legacyPostSet = new Set(POST_SLUGS);
+    let addedProductsFromDb = false;
     try {
-      const rows = await env.DB.prepare("SELECT slug, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 500").all();
-      for (const r of rows.results || []) {
-        urls.push(`/bai-viet/${r.slug}`);
+      const pRows = await env.DB.prepare(
+        "SELECT slug FROM products WHERE status = 'active' ORDER BY sort_order ASC, id ASC LIMIT 500"
+      ).all();
+      if (pRows.results && pRows.results.length > 0) {
+        for (const p of pRows.results) {
+          urls.push(`/san-pham/${p.slug}.html`);
+        }
+        addedProductsFromDb = true;
       }
     } catch (_) {}
+    if (!addedProductsFromDb) {
+      for (const s of PRODUCT_SLUGS) urls.push(`/san-pham/${s}.html`);
+    }
+    let addedPostsFromDb = false;
+    try {
+      const rows = await env.DB.prepare("SELECT slug, updated_at FROM posts WHERE status = 'published' ORDER BY created_at DESC LIMIT 500").all();
+      if (rows.results && rows.results.length > 0) {
+        for (const r of rows.results) {
+          urls.push(legacyPostSet.has(r.slug) ? `/posts/${r.slug}.html` : `/bai-viet/${r.slug}`);
+        }
+        addedPostsFromDb = true;
+      }
+    } catch (_) {}
+    if (!addedPostsFromDb) {
+      for (const s of POST_SLUGS) urls.push(`/posts/${s}.html`);
+    }
 
     const xml =
       '<?xml version="1.0" encoding="UTF-8"?>\n' +

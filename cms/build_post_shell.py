@@ -24,7 +24,9 @@ def absolutize_paths(html: str) -> str:
     html = re.sub(r"href='(?:\./)?([a-z0-9-]+\.html(?:[?#][^']*)?)'", r"href='/\1'", html)
     html = re.sub(r"<title>.*?</title>", "<title>{{TITLE}} - MasterCare For Pet</title>", html, flags=re.S)
     html = re.sub(r'<link rel="canonical"[^>]*>', "", html)
-    html = html.replace("</head>", '<link rel="canonical" href="{{CANONICAL}}" />\n</head>')
+    html = re.sub(r'<meta\s+name="description"[^>]*>', "", html, flags=re.I)
+    html = re.sub(r'<meta\s+property="og:[^"]*"[^>]*>', "", html, flags=re.I)
+    html = html.replace("</head>", '<link rel="canonical" href="{{CANONICAL}}" />\n{{META_SEO}}\n</head>')
     return html
 
 prefix_html = absolutize_paths(prefix_html)

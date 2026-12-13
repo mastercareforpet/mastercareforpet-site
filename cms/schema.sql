@@ -16,6 +16,12 @@ CREATE TABLE IF NOT EXISTS posts (
   category TEXT NOT NULL DEFAULT 'Tin tức',
   content_html TEXT NOT NULL,
   cover_image_url TEXT,
+  cover_image_alt TEXT NOT NULL DEFAULT '',
+  focus_keyword TEXT NOT NULL DEFAULT '',
+  seo_title TEXT NOT NULL DEFAULT '',
+  meta_description TEXT NOT NULL DEFAULT '',
+  seo_score INTEGER NOT NULL DEFAULT 0,
+  readability_status TEXT NOT NULL DEFAULT 'ok',
   status TEXT NOT NULL DEFAULT 'published' CHECK(status IN ('draft','published')),
   author_id INTEGER NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -58,7 +64,37 @@ CREATE TABLE IF NOT EXISTS leads (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS products (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'phu-kien',
+  price_int INTEGER NOT NULL DEFAULT 0,
+  image_url TEXT NOT NULL DEFAULT '',
+  brand TEXT NOT NULL DEFAULT 'MasterCare For Pet',
+  pack TEXT NOT NULL DEFAULT 'Tiêu chuẩn chính hãng',
+  pet TEXT NOT NULL DEFAULT 'Chó & Mèo',
+  origin TEXT NOT NULL DEFAULT 'Chính hãng — Giao hàng toàn quốc',
+  description_html TEXT NOT NULL DEFAULT '',
+  seo_title TEXT NOT NULL DEFAULT '',
+  meta_description TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','hidden')),
+  is_featured INTEGER NOT NULL DEFAULT 0,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_by INTEGER REFERENCES users(id),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 1,
+  reset_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_cta_clicks_created ON cta_clicks(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_leads_created ON leads(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_products_cat_status ON products(category, status, sort_order ASC, id ASC);
+CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON rate_limits(reset_at);

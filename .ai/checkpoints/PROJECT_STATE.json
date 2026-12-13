@@ -1,12 +1,12 @@
 {
   "project": "mastercareforpet-site",
   "description": "MasterCare For Pet — static multipage site (WordPress/Flatsome export) + Cloudflare Worker CMS (D1-backed) serving main.mastercareforpet.com",
-  "git_commit": "c2cd1e361aa6b74ab8273c54a3ac102ad95bae82",
-  "git_commit_short": "c2cd1e3",
+  "git_commit": "58a6ff03423ed7def883613d58f4b9e7d706671d",
+  "git_commit_short": "58a6ff0",
   "codegraph": {
-    "files": "44",
-    "nodes": "629",
-    "edges": "4.670",
+    "files": "45",
+    "nodes": "638",
+    "edges": "4.710",
     "raw_available": true
   },
   "architecture_layers": [
@@ -20,7 +20,7 @@
     },
     {
       "layer": "cms-worker",
-      "desc": "cms/src/index.js + seo-routes.js + product-slugs.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD+draft/publish),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/quan-tri,/bai-viet/:slug,/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes."
+      "desc": "cms/src/index.js + seo-routes.js + seo-analyzer.js + product-slugs.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD+draft/publish+WordPress SEO score),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/quan-tri (Yoast-style SEO editor),/bai-viet/:slug (OG+Article JSON-LD),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes."
     },
     {
       "layer": "d1-database",

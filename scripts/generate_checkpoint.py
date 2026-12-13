@@ -112,7 +112,7 @@ def main():
             },
             {
                 "layer": "cms-worker",
-                "desc": "cms/src/index.js + seo-routes.js + product-slugs.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD+draft/publish),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/quan-tri,/bai-viet/:slug,/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes.",
+                "desc": "cms/src/index.js + seo-routes.js + seo-analyzer.js + product-slugs.js + post-shell.js — Cloudflare Worker. Routes: /api/login,/api/logout,/api/me,/api/users,/api/posts (CRUD+draft/publish+WordPress SEO score),/api/upload & /media/* (R2-first + D1 fallback),/api/track & /api/stats,/api/leads,/quan-tri (Yoast-style SEO editor),/bai-viet/:slug (OG+Article JSON-LD),/sitemap.xml & /robots.txt (dynamic), 301 WP redirects & 410 WP probes.",
             },
             {
                 "layer": "d1-database",

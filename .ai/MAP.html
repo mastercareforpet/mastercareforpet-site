@@ -46,7 +46,7 @@ button.export{margin-top:16px;border:1px solid #111827;background:#111827;color:
 </pre>
 
 <script>
-const ROADMAP_VERSION = "v1.5-2026-11-28-blog-covers";
+const ROADMAP_VERSION = "v1.9-2026-12-02-posts-d1-ssr";
 const DEFAULT_TASKS = [
   { id: "t1", cat: "SECURITY", title: "Phat hien + dọn 840 dong category spam hack (casino/gambling) khoi 30 file", done: true, note: "commit cb372b3" },
   { id: "t2", cat: "UI", title: "Fix icon hamburger mobile vo hinh + menu rot dong 768-1024px", done: true, note: "commit 09befc0, assets/css/header-fix.css" },
@@ -65,7 +65,11 @@ const DEFAULT_TASKS = [
   { id: "t9g", cat: "CATALOG", title: "Chia 5 nhom san pham (tren Menu Header Desktop/Mobile + loc ?cat=), dong bo du 53 SP ca index.html & shop.html, sinh 53 trang san-pham/*.html voi mo ta chi tiet + thong so, bo toan bo link Shopee, cap nhat sitemap.xml", done: true, note: "cms/product_descriptions.py, cms/sync_shopee_products.py, index.html, shop.html, san-pham/*.html, header-fix.css?v=20261128e, site-cta.js?v=20261128e" },
   { id: "t9h", cat: "UI", title: "Toi uu giao dien 3 trang Tin tuc theo Phuong an B (Sidebar gon + The ngang .mc-hcard + Search + Xem them 10/trang + CMS D1) va viet moi ruot rieng cho ca 25 bai posts/*.html", done: true, note: "cms/blog_articles_data.py, cms/build_news_and_posts.py, .ai/sketches/tin-tuc-layout-demo.html, header-fix.css?v=20261128f" },
   { id: "t9i", cat: "CONTENT", title: "Bo sung 23 anh minh hoa 16:9 WebP khop tieu de cho muc Kien thuc & Bi quyet cham soc (3 AI + 20 Pexels, giu 2 anh SP MasterCare)", done: true, note: "assets/images/blog/*.webp, cms/blog_articles_data.py, cms/build_news_and_posts.py" },
-  { id: "t10", cat: "CMS", title: "Doi password admin tam (***REDACTED_OLD_TEMP_PASSWORD***) tai /quan-tri -> Doi mat khau", done: false },
+  { id: "t9j", cat: "SEO", title: "Bo sung bo danh dau kiem tra bai viet chuan SEO kieu WordPress (Yoast/RankMath) trong /quan-tri, D1, /bai-viet/:slug va nang cap 25 bai tinh >= 300 tu + og:image + JSON-LD Article", done: true, note: "cms/src/seo-analyzer.js, cms/src/index.js, cms/migrations/20261128_add_seo_columns.sql, cms/blog_articles_data.py, cms/build_news_and_posts.py" },
+  { id: "t9k", cat: "CATALOG", title: "Chuyen 53 trang san pham sang D1 + Worker SSR (/san-pham/*.html), them tab San pham trong /quan-tri cho staff/admin sua/them/an, dong bo shop.html, index.html, tim kiem va sitemap.xml", done: true, note: "cms/schema.sql, cms/migrations/20261201_*, cms/src/product-page.js, cms/src/index.js, cms/src/seo-routes.js, assets/js/site-cta.js?v=20261201a" },
+  { id: "t9l", cat: "SECURITY", title: "Va bao mat toan dien CMS (Allowlist XSS sanitizer, Same-Site CSRF, PBKDF2-SHA256 + auto-upgrade, D1 rate-limit, magic-byte upload, security headers, xoa tag Ads/TikTok sot)", done: true, note: "cms/src/security.js, cms/src/product-page.js, cms/src/index.js, cms/src/seo-routes.js, .assetsignore, _headers, dai-ly.html, xit-ve-ran.html, tests/test_security_hardening.py" },
+  { id: "t9m", cat: "CMS", title: "Seed du 25 bai viet cu len D1 + Worker SSR (/posts/*.html), dong bo 3 trang Tin tuc chong trung, phan quyen staff sua bai & sua UX tao/loc/sua bai trong /quan-tri", done: true, note: "cms/seed_posts_to_d1.py, cms/migrations/20261202_seed_25_posts.sql, cms/wrangler.toml, cms/src/index.js, cms/src/seo-routes.js, cms/build_news_and_posts.py" },
+  { id: "t10", cat: "CMS", title: "Doi password admin tam tai /quan-tri -> Doi mat khau", done: false },
   { id: "t11", cat: "CMS", title: "(Tuy chon) Bat R2 + cap quyen token de tao bucket mastercareforpet-media (hien dang luu anh WebP vao D1 media)", done: false },
   { id: "t12", cat: "SEO", title: "Tro DNS mastercareforpet.com sang Worker khi test on dinh", done: false },
   { id: "t13", cat: "SECURITY", title: "(Tuy chon, user da tu choi) Don WordPress goc bi hack", done: false, note: "user chot bo qua, thay han domain" },

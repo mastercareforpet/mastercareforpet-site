@@ -743,3 +743,50 @@ html body .btn_xemthem span {
     font-size: 21px;
   }
 }
+
+/* 16. Back to top button (placed on the LEFT so it never overlaps the
+   right-side floating contact/support button, whose size & position
+   differ slightly across pages) */
+.mc-back-to-top {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  z-index: 99998;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  text-decoration: none;
+}
+.mc-back-to-top.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.mc-back-to-top svg {
+  width: 18px;
+  height: 18px;
+  stroke: #fff;
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (max-width: 549px) {
+  .mc-back-to-top {
+    left: 16px;
+    bottom: 20px;
+    width: 40px;
+    height: 40px;
+  }
+}

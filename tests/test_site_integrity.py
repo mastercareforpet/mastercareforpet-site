@@ -115,3 +115,82 @@ def test_25_static_posts_have_unique_content():
         htxt = (ROOT / hub).read_text(encoding="utf-8", errors="ignore")
         assert 'id="post-3521"' not in htxt, f"Stale article post-3521 still stuck in {hub}"
         assert "mc-hcard" in htxt and "mc-sb-card" in htxt, f"Missing Option B layout in {hub}"
+
+
+def test_25_static_posts_wordpress_seo_compliance():
+    import json
+    import sys
+
+    sys.path.insert(0, str(ROOT / "cms"))
+    from blog_articles_data import BLOG_ARTICLES
+
+    assert len(BLOG_ARTICLES) == 25
+    by_slug = {a["slug"]: a for a in BLOG_ARTICLES}
+    for p in POST_HTMLS:
+        slug = p.stem
+        art = by_slug[slug]
+        kw = art["focus_keyword"].lower()
+        txt = p.read_text(encoding="utf-8", errors="ignore")
+
+        m_desc = re.search(r'<meta\s+name="description"\s+content="([^"]*)"', txt, re.I)
+        assert m_desc, f"{p.name} missing meta description"
+        desc = m_desc.group(1)
+        assert 120 <= len(desc) <= 160, f"{p.name} meta description length {len(desc)} not in 120..160"
+        assert kw in desc.lower(), f"{p.name} meta description missing focus_keyword {kw!r}"
+
+        assert 'property="og:type" content="article"' in txt, f"{p.name} missing og:type=article"
+        assert 'property="og:title"' in txt, f"{p.name} missing og:title"
+        assert 'property="og:description"' in txt, f"{p.name} missing og:description"
+        assert 'property="og:image"' in txt, f"{p.name} missing og:image"
+        assert 'name="twitter:card"' in txt, f"{p.name} missing twitter:card"
+
+        ld_blocks = re.findall(r'<script\s+type="application/ld\+json"\s+data-mc-seo="1">(.*?)</script>', txt, re.S)
+        assert len(ld_blocks) == 2, f"{p.name} expected 2 JSON-LD blocks, got {len(ld_blocks)}"
+        types = {json.loads(b)["@type"] for b in ld_blocks}
+        assert types == {"Article", "BreadcrumbList"}, f"{p.name} JSON-LD types {types}"
+
+        m_body = re.search(r'<div class="mc-article-content">([\s\S]*?)</div>\s*<div class="mc-article-rec">', txt)
+        assert m_body, f"{p.name} missing mc-article-content"
+        body_html = m_body.group(1)
+        assert "<h2>" in body_html, f"{p.name} missing H2 subheadings"
+        plain = re.sub(r"<[^>]+>", " ", body_html)
+        words = len(plain.split())
+        assert words >= 300, f"{p.name} body words={words} < 300 (Yoast minimum)"
+        assert kw in plain.lower(), f"{p.name} body missing focus_keyword {kw!r}"
+
+
+def test_cms_worker_has_wordpress_seo_tools():
+    idx = (ROOT / "cms" / "src" / "index.js").read_text(encoding="utf-8")
+    analyzer = (ROOT / "cms" / "src" / "seo-analyzer.js").read_text(encoding="utf-8")
+    schema = (ROOT / "cms" / "schema.sql").read_text(encoding="utf-8")
+    for token in ("analyzePostSeo", "focusKeyword", "serpPreview", "metaDesc", "seoScoreBadge", "readChecksBox"):
+        assert token in idx, f"cms/src/index.js missing SEO editor token {token}"
+    for col in ("focus_keyword", "seo_title", "meta_description", "cover_image_alt", "seo_score", "readability_status"):
+        assert col in schema, f"cms/schema.sql missing column {col}"
+        assert col in idx, f"cms/src/index.js missing SQL column {col}"
+    assert "export function analyzePostSeo" in analyzer
+
+
+def test_cms_worker_has_products_crud_and_ssr():
+    idx = (ROOT / "cms" / "src" / "index.js").read_text(encoding="utf-8")
+    pp = (ROOT / "cms" / "src" / "product-page.js").read_text(encoding="utf-8")
+    wr = (ROOT / "cms" / "wrangler.toml").read_text(encoding="utf-8")
+    schema = (ROOT / "cms" / "schema.sql").read_text(encoding="utf-8")
+    seed_sql = (ROOT / "cms" / "migrations" / "20261201_seed_53_products.sql").read_text(encoding="utf-8")
+    assert '"/san-pham/*"' in wr, "wrangler.toml missing /san-pham/* in run_worker_first"
+    assert "CREATE TABLE IF NOT EXISTS products" in schema
+    assert seed_sql.count("INSERT OR IGNORE INTO products") == 53
+    for token in ("/api/products", "productPage(", "productsTable", "saveProduct", "toggleProductStatus"):
+        assert token in idx, f"cms/src/index.js missing products token {token}"
+    assert "export function productPage" in pp
+
+
+def test_cms_worker_posts_d1_ssr_and_client_seo_shim():
+    idx = (ROOT / "cms" / "src" / "index.js").read_text(encoding="utf-8")
+    analyzer = (ROOT / "cms" / "src" / "seo-analyzer.js").read_text(encoding="utf-8")
+    wr = (ROOT / "cms" / "wrangler.toml").read_text(encoding="utf-8")
+    seed_sql = (ROOT / "cms" / "migrations" / "20261202_seed_25_posts.sql").read_text(encoding="utf-8")
+    assert '"/posts/*"' in wr, "wrangler.toml missing /posts/* in run_worker_first"
+    assert seed_sql.count("INSERT OR IGNORE INTO posts") == 25
+    assert "function __name(fn){return fn;}" in analyzer, "getClientSeoScript must shim esbuild __name helper"
+    assert "legacyPostMatch" in idx and "postSearchInput" in idx
