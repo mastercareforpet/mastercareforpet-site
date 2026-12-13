@@ -12,7 +12,7 @@
   - Dung `git-filter-repo --replace-text` xoa chuoi mat khau cu khoi toan bo 31 commit lich su; xac minh `git log --all -p -S "<mat khau cu>"` tra ve 0 ket qua ca local lan remote sau khi force-push.
   - Force-push `origin master` (dung tai khoan GitHub `mastercareforpet`, la owner that cua org, qua `gh auth switch` + `gh auth setup-git`).
 - **Mat khau moi:** da gui rieng cho anh qua kenh bao mat, KHONG ghi trong file nay hay bat ky noi nao trong repo.
-- **Con lai:** chua ro bam `/quan-tri` co con session cu nao hop le khong (`UPDATE users` khong tu dong revoke session đang active) — nen doi mat khau xong anh dang nhap lai mot lan de chac chan.
+- **Revoke session cu (phat hien sau khi anh hoi ro):** `UPDATE users` doi mat khau KHONG tu dong huy cookie `mc_session` dang song (bang D1 `sessions` doc lap voi `password_hash`, het han sau 14 ngay). Kiem tra thay **3 session con hieu luc** (het han 16/12, 24/12, 27/12/2026) — da `DELETE FROM sessions` xoa sach ca 3, xac minh con 0 dong. Moi cookie cu gio vo hieu, bat buoc dang nhap lai bang mat khau moi.
 
 ## 1. Phiên Hiện Tại (Đồng bộ 25 bài viết lên D1 + Sửa toàn bộ luồng Viết/Sửa/Danh sách bài viết)
 - **Seed đủ 25 bài viết cũ vào D1 `posts` (`cms/seed_posts_to_d1.py`, `cms/migrations/20261202_seed_25_posts.sql`):**
