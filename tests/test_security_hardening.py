@@ -1088,8 +1088,40 @@ globalThis.fetch = async (url, opts = {}) => {
     }
     return new Response(JSON.stringify({
       models: [
-        { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
-        { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
+        {
+          name: 'models/gemini-2.5-flash',
+          displayName: 'Gemini 2.5 Flash',
+          description: 'Fast multimodal model',
+          version: '2.5',
+          inputTokenLimit: 1048576,
+          outputTokenLimit: 65536,
+          thinking: true,
+          supportedGenerationMethods: ['generateContent', 'countTokens'],
+        },
+        {
+          name: 'models/gemini-2.5-pro',
+          displayName: 'Gemini 2.5 Pro',
+          description: 'High quality reasoning model',
+          version: '2.5',
+          inputTokenLimit: 1048576,
+          outputTokenLimit: 65536,
+          thinking: true,
+          supportedGenerationMethods: ['generateContent', 'countTokens'],
+        },
+        {
+          name: 'models/gemini-2.0-flash',
+          displayName: 'Gemini 2.0 Flash',
+          description: 'Stable fast model',
+          version: '2.0',
+          inputTokenLimit: 1048576,
+          outputTokenLimit: 8192,
+          supportedGenerationMethods: ['generateContent'],
+        },
+        {
+          name: 'models/gemini-embedding-001',
+          displayName: 'Embedding',
+          supportedGenerationMethods: ['generateContent'],
+        },
       ],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   }
@@ -1099,6 +1131,9 @@ globalThis.fetch = async (url, opts = {}) => {
     const m = u.match(/models\\/([^:]+):generateContent/);
     captured.generateModel = m ? decodeURIComponent(m[1]) : '';
     const bodyObj = JSON.parse(opts.body || '{}');
+    if (bodyObj.generationConfig?.responseMimeType !== 'application/json' && captured.generateModel === 'gemini-2.5-flash' && globalThis.__simulateFlash429) {
+      return new Response(JSON.stringify({ error: { message: 'Quota exceeded' } }), { status: 429, headers: { 'Content-Type': 'application/json' } });
+    }
     if (bodyObj.generationConfig?.responseMimeType === 'application/json') {
       return new Response(JSON.stringify({
         candidates: [{
@@ -1207,6 +1242,19 @@ const genResp = await worker.fetch(new Request(`${origin}/api/ai/generate`, {
 }), env);
 const genText = await genResp.text();
 const genJson = JSON.parse(genText);
+const genModelCaptured = captured.generateModel;
+
+// 7b. Benchmark all writing models: skip 429 flash and auto-apply best working model (gemini-2.5-pro)
+globalThis.__simulateFlash429 = true;
+const benchResp = await worker.fetch(new Request(`${origin}/api/me/gemini-key/test-models`, {
+  method: 'POST',
+  headers: { Origin: origin, 'Content-Type': 'application/json', Cookie: 'mc_session=staff_tok' },
+  body: JSON.stringify({ auto_apply: true }),
+}), env);
+const benchText = await benchResp.text();
+const benchJson = JSON.parse(benchText);
+const modelAfterBench = users[1].gemini_model;
+globalThis.__simulateFlash429 = false;
 
 // 8. Delete staff key
 const delResp = await worker.fetch(new Request(`${origin}/api/me/gemini-key`, {
@@ -1239,16 +1287,18 @@ console.log(JSON.stringify({
   adminSeesFlagOnly: adminUsersJson[1].has_gemini_key === 1 && adminUsersJson[1].gemini_key_mask === 'AIza...2345' && !adminUsersText.includes(staffGeminiKey) && !adminUsersText.includes('gemini_api_key_enc'),
   testBadKeyStatus: testBadKeyResp.status,
   testBadModelSuggests: testBadModelResp.status === 400 && testBadModelJson.available_models.includes('gemini-2.5-flash'),
-  testOk: testOkResp.status === 200 && testOkJson.valid === true && testOkJson.key_source === 'user' && testOkJson.model === 'gemini-2.5-pro' && !testOkText.includes(staffGeminiKey),
+  testOk: testOkResp.status === 200 && testOkJson.valid === true && testOkJson.key_source === 'user' && testOkJson.model === 'gemini-2.5-pro' && testOkJson.model_specs?.input_token_limit === 1048576 && !testOkText.includes(staffGeminiKey),
+  benchOk: benchResp.status === 200 && benchJson.best_model?.id === 'gemini-2.5-pro' && benchJson.auto_applied === true && benchJson.ok_count === 2 && benchJson.tested_count === 3 && modelAfterBench === 'gemini-2.5-pro' && !benchText.includes(staffGeminiKey) && !benchJson.results.some(r => r.id === 'gemini-embedding-001'),
+  benchSpecsPresent: benchJson.best_model?.output_token_limit === 65536 && benchJson.best_model?.display_name === 'Gemini 2.5 Pro' && benchJson.best_model?.thinking === true,
   statusUserReady: statusJson.gemini_ready === true && statusJson.gemini_source === 'user' && statusJson.gemini_model === 'gemini-2.5-pro' && statusJson.user_gemini_mask === 'AIza...2345',
   genOk: genResp.status === 200 && genJson.ok === true && genJson.used_user_key === true && genJson.model === 'gemini-2.5-pro',
-  keySentViaHeader: captured.geminiHeader === staffGeminiKey && !captured.geminiUrl.includes(staffGeminiKey) && captured.generateModel === 'gemini-2.5-pro',
+  keySentViaHeader: captured.geminiHeader === staffGeminiKey && !captured.geminiUrl.includes(staffGeminiKey) && genModelCaptured === 'gemini-2.5-pro',
   noServerQuotaBurned: rateLimitWrites === 0,
   noKeyEchoGen: !genText.includes(staffGeminiKey),
   delCleared: delResp.status === 200 && users[1].gemini_api_key_enc === null,
   jsSyntaxOk,
   oldInputsRemoved: !dashHtml.includes('id="aiUserGeminiKey"') && !dashHtml.includes('id="aiUserPexelsKey"'),
-  newUiPresent: dashHtml.includes('id="myGeminiKeyInput"') && dashHtml.includes('id="myGeminiModel"') && dashHtml.includes('id="aiQuickTestBtn"') && dashHtml.includes('<th>Google Key</th>') && dashHtml.includes('Tài khoản &amp; API Key'),
+  newUiPresent: dashHtml.includes('id="myGeminiKeyInput"') && dashHtml.includes('id="myGeminiModel"') && dashHtml.includes('id="myGeminiBenchTable"') && dashHtml.includes('id="myGeminiSpecsBox"') && dashHtml.includes('id="aiQuickTestBtn"') && dashHtml.includes('id="aiQuickBenchBtn"') && dashHtml.includes('<th>Google Key</th>') && dashHtml.includes('Tài khoản &amp; API Key'),
   noLocalStorageKeys: !/(?:localStorage|sessionStorage)\\.setItem\\([^)]*(?:api_?key|gemini|pexels|aiUser)/i.test(scriptCode),
 }));
 """
@@ -1265,6 +1315,8 @@ console.log(JSON.stringify({
     assert res["testBadKeyStatus"] == 400
     assert res["testBadModelSuggests"] is True
     assert res["testOk"] is True
+    assert res["benchOk"] is True
+    assert res["benchSpecsPresent"] is True
     assert res["statusUserReady"] is True
     assert res["genOk"] is True
     assert res["keySentViaHeader"] is True

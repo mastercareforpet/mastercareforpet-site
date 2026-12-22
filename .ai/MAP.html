@@ -46,7 +46,7 @@ button.export{margin-top:16px;border:1px solid #111827;background:#111827;color:
 </pre>
 
 <script>
-const ROADMAP_VERSION = "v1.20-2026-12-22-per-user-gemini-key";
+const ROADMAP_VERSION = "v1.21-2026-12-22-gemini-model-benchmark";
 const DEFAULT_TASKS = [
   { id: "t1", cat: "SECURITY", title: "Phat hien + dọn 840 dong category spam hack (casino/gambling) khoi 30 file", done: true, note: "commit cb372b3" },
   { id: "t2", cat: "UI", title: "Fix icon hamburger mobile vo hinh + menu rot dong 768-1024px", done: true, note: "commit 09befc0, assets/css/header-fix.css" },
@@ -79,6 +79,7 @@ const DEFAULT_TASKS = [
   { id: "t9u", cat: "CMS", title: "Thay 27 popup he thong (alert/confirm/prompt) bang Toast/Modal rieng + chuyen anh/link/trich dan/bang sang them truoc sua sau tu mo Inspector", done: true, note: "cms/src/index.js, tests/test_security_hardening.py (25/25 PASS, deployed 33ff2528-bea6-40d8-bcda-810da275ac34)" },
   { id: "t9v", cat: "CMS", title: "Them nut Xoa + DELETE /api/media/<key> trong Kho anh nhanh (tab Da tai), phan quyen admin/chinh chu + chan xoa 409 khi anh dang dung", done: true, note: "cms/src/index.js, tests/test_security_hardening.py (deployed 01625a34-990a-43f0-b3b3-e685e7b3c408)" },
   { id: "t9w", cat: "CMS", title: "Google Gemini API Key rieng cho tung tai khoan nhan vien (ma hoa AES-GCM D1 + Test key & model + bo o key tam Gemini/Pexels trong popup AI + cot Google Key cho Admin)", done: true, note: "cms/schema.sql, cms/migrations/20261222_add_user_gemini_key.sql, cms/src/security.js, cms/src/ai-writer.js, cms/src/index.js, tests/test_security_hardening.py (26/26 PASS, D1 migrated, USER_KEY_SECRET set, deployed 389ad207-9c62-4a5d-9afa-a0ba9db580ee)" },
+  { id: "t9x", cat: "CMS", title: "Test model Gemini rieng & tu dong uu tien model tot nhat + bang thong so chi tiet (tokens, version, thinking, latency, quota 429)", done: true, note: "cms/src/ai-writer.js, cms/src/index.js, tests/test_security_hardening.py (26/26 PASS, deployed 1bfbe63d-1feb-4f33-a538-4c7728ddd4f8)" },
   { id: "t10", cat: "CMS", title: "Doi password admin tam tai /quan-tri -> Doi mat khau", done: false },
   { id: "t11", cat: "CMS", title: "(Tuy chon) Bat R2 + cap quyen token de tao bucket mastercareforpet-media (hien dang luu anh WebP vao D1 media)", done: false },
   { id: "t12", cat: "SEO", title: "Tro DNS mastercareforpet.com sang Worker khi test on dinh", done: false },

@@ -48,6 +48,7 @@ import {
   parseAndSanitizeAiJson,
   generatePostWithGemini,
   testGeminiKeyAndModel,
+  benchmarkGeminiModels,
   searchPexelsImages,
   isAllowedPexelsImageUrl,
   fetchWithSsrfGuard,
@@ -853,7 +854,8 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
                 <div id="aiKeyStatusBox" style="background:#fff;border:1px solid #99f6e4;border-radius:7px;padding:8px 10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
                   <span id="aiKeyStatusText">Đang kiểm tra Google API Key của tài khoản...</span>
                   <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-outline" id="aiQuickTestBtn" style="padding:4px 9px;font-size:11px;" onclick="quickTestGeminiInModal()">Test key &amp; model</button>
+                    <button type="button" class="btn btn-outline" id="aiQuickTestBtn" style="padding:4px 9px;font-size:11px;" onclick="quickTestGeminiInModal()">Test model này</button>
+                    <button type="button" class="btn btn-outline" id="aiQuickBenchBtn" style="padding:4px 9px;font-size:11px;color:#0f766e;border-color:#99f6e4;" onclick="quickBenchmarkGeminiInModal()">Chọn model tốt nhất</button>
                     <button type="button" class="btn btn-outline" id="aiManageKeyBtn" style="padding:4px 9px;font-size:11px;" onclick="goToAccountApiKey()">Quản lý key</button>
                   </div>
                 </div>
@@ -1176,11 +1178,20 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
       </div>
       <div class="actions-row" style="margin-top:12px;">
         <button type="button" class="btn-ai-trigger" id="myGeminiSaveBtn" style="padding:9px 16px;" onclick="saveMyGeminiKey()">Lưu API Key &amp; Model</button>
-        <button type="button" class="btn btn-outline" id="myGeminiTestBtn" style="padding:9px 14px;" onclick="testMyGeminiKey()">Test key &amp; model</button>
+        <button type="button" class="btn btn-outline" id="myGeminiTestBtn" style="padding:9px 14px;" onclick="testMyGeminiKey()">Test model đang chọn</button>
+        <button type="button" class="btn btn-primary" id="myGeminiBenchBtn" style="padding:9px 14px;" onclick="benchmarkMyGeminiModels()">Test &amp; ưu tiên model tốt nhất</button>
         <button type="button" class="btn btn-outline" id="myGeminiDelBtn" style="padding:9px 14px;color:#b91c1c;border-color:#fecaca;display:none;" onclick="deleteMyGeminiKey()">Xóa key đã lưu</button>
       </div>
       <div class="msg" id="myGeminiMsg"></div>
       <div id="myGeminiTestMsg" style="display:none;margin-top:8px;padding:9px 11px;border-radius:8px;font-size:12.5px;line-height:1.45;"></div>
+      <div id="myGeminiSpecsBox" style="display:none;margin-top:8px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:9px 11px;font-size:12px;color:#334155;"></div>
+      <div id="myGeminiBenchWrap" style="display:none;margin-top:10px;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <b style="font-size:12.5px;color:#1c3d5a;">Kết quả test &amp; thông số từng model</b>
+          <span id="myGeminiBenchSummary" style="font-size:11.5px;color:#475569;"></span>
+        </div>
+        <div class="table-wrap"><table id="myGeminiBenchTable" style="margin-top:4px;font-size:12px;"></table></div>
+      </div>
     </div>
 
     <h3 style="font-size:14.5px;margin:0 0 6px;color:#1c3d5a;">Đổi mật khẩu tài khoản</h3>
@@ -2472,12 +2483,170 @@ async function saveMyGeminiKey(){
   }
 }
 
-async function testMyGeminiKey(){
+function formatTokenLimit(n){
+  var num = Number(n || 0);
+  if(!num) return '—';
+  if(num >= 1000000) return (num / 1000000).toFixed(num % 1000000 === 0 ? 0 : 2) + 'M';
+  if(num >= 1000) return (num / 1000).toFixed(num % 1000 === 0 ? 0 : 1) + 'K';
+  return String(num);
+}
+
+function renderModelSpecsCard(specs, latencyMs, replyText){
+  var box = document.getElementById('myGeminiSpecsBox');
+  if(!box) return;
+  if(!specs || !specs.id){ box.style.display = 'none'; return; }
+  box.style.display = 'block';
+  box.innerHTML = '';
+  var head = document.createElement('div');
+  head.style.cssText = 'font-weight:700;color:#1c3d5a;margin-bottom:4px;';
+  head.textContent = 'Thông số model: ' + (specs.display_name || specs.id) + ' (' + specs.id + ')';
+  box.appendChild(head);
+  var grid = document.createElement('div');
+  grid.style.cssText = 'display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#334155;';
+  var items = [
+    ['Phiên bản', specs.version || '—'],
+    ['Tốc độ phản hồi', (latencyMs || specs.latency_ms || 0) + ' ms'],
+    ['Input tối đa', formatTokenLimit(specs.input_token_limit) + ' tokens'],
+    ['Output tối đa', formatTokenLimit(specs.output_token_limit) + ' tokens'],
+    ['Thinking', specs.thinking ? 'Có hỗ trợ' : 'Không'],
+    ['Phản hồi mẫu', replyText ? ('"' + replyText + '"') : (specs.reply ? '"' + specs.reply + '"' : '—')]
+  ];
+  items.forEach(function(pair){
+    var sp = document.createElement('span');
+    var b = document.createElement('b'); b.textContent = pair[0] + ': ';
+    sp.append(b, document.createTextNode(pair[1]));
+    grid.appendChild(sp);
+  });
+  box.appendChild(grid);
+  if(specs.description){
+    var desc = document.createElement('div');
+    desc.style.cssText = 'font-size:11px;color:#64748b;margin-top:4px;';
+    desc.textContent = specs.description;
+    box.appendChild(desc);
+  }
+  if(Array.isArray(specs.supported_methods) && specs.supported_methods.length){
+    var mth = document.createElement('div');
+    mth.style.cssText = 'font-size:11px;color:#475569;margin-top:3px;';
+    mth.textContent = 'Hỗ trợ: ' + specs.supported_methods.join(', ');
+    box.appendChild(mth);
+  }
+}
+
+var lastBenchResults = [];
+
+function renderBenchTable(results, bestId, totalAvailable){
+  lastBenchResults = Array.isArray(results) ? results : [];
+  var wrap = document.getElementById('myGeminiBenchWrap');
+  var sum = document.getElementById('myGeminiBenchSummary');
+  var tbl = document.getElementById('myGeminiBenchTable');
+  if(!wrap || !tbl) return;
+  if(!lastBenchResults.length){ wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  var okCount = lastBenchResults.filter(function(r){ return r.ok; }).length;
+  if(sum){
+    sum.textContent = okCount + '/' + lastBenchResults.length + ' model hoạt động' + (totalAvailable ? (' · Tổng ' + totalAvailable + ' model trên key') : '');
+  }
+  tbl.innerHTML = '<tr><th>Trạng thái</th><th>Model</th><th>Tốc độ</th><th>Thông số (In / Out)</th><th>Ghi chú / Lỗi</th><th></th></tr>';
+  lastBenchResults.forEach(function(item){
+    var tr = document.createElement('tr');
+    var tdSt = document.createElement('td');
+    var pill = document.createElement('span');
+    if(item.ok && item.id === bestId){
+      pill.className = 'badge pill-good';
+      pill.textContent = '#1 Ưu tiên';
+    } else if(item.ok){
+      pill.className = 'badge pill-good';
+      pill.textContent = 'OK (' + (item.score || 0) + 'đ)';
+    } else if(item.status === 429){
+      pill.className = 'badge pill-ok';
+      pill.textContent = 'Hết quota 429';
+    } else {
+      pill.className = 'badge pill-bad';
+      pill.textContent = 'Lỗi ' + (item.status || '');
+    }
+    tdSt.appendChild(pill);
+
+    var tdM = document.createElement('td');
+    var bM = document.createElement('b');
+    bM.style.fontFamily = 'Consolas,monospace';
+    bM.textContent = item.id;
+    tdM.appendChild(bM);
+    var dn = document.createElement('div');
+    dn.style.cssText = 'font-size:11px;color:#475569;';
+    dn.textContent = (item.display_name || '') + (item.version ? ' · v' + item.version : '') + (item.thinking ? ' · Thinking' : '');
+    tdM.appendChild(dn);
+
+    var tdLat = document.createElement('td');
+    tdLat.style.whiteSpace = 'nowrap';
+    tdLat.textContent = item.latency_ms ? (item.latency_ms + ' ms') : '—';
+
+    var tdSp = document.createElement('td');
+    tdSp.style.whiteSpace = 'nowrap';
+    tdSp.textContent = formatTokenLimit(item.input_token_limit) + ' / ' + formatTokenLimit(item.output_token_limit);
+
+    var tdNote = document.createElement('td');
+    tdNote.style.cssText = 'font-size:11px;max-width:220px;' + (item.ok ? 'color:#166534;' : 'color:#991b1b;');
+    tdNote.textContent = item.ok ? ('Phản hồi: "' + (item.reply || 'OK') + '"') : (item.error || 'Không khả dụng');
+
+    var tdAct = document.createElement('td');
+    tdAct.style.whiteSpace = 'nowrap';
+    if(item.ok){
+      var btnUse = document.createElement('button');
+      btnUse.type = 'button';
+      btnUse.className = 'btn btn-outline';
+      btnUse.style.cssText = 'padding:3px 8px;font-size:11px;margin-right:4px;color:#0f766e;border-color:#99f6e4;';
+      btnUse.textContent = 'Chọn dùng';
+      btnUse.onclick = function(){ chooseBenchModel(item.id); };
+      tdAct.appendChild(btnUse);
+    }
+    var btnRe = document.createElement('button');
+    btnRe.type = 'button';
+    btnRe.className = 'btn btn-outline';
+    btnRe.style.cssText = 'padding:3px 8px;font-size:11px;';
+    btnRe.textContent = 'Test lại';
+    btnRe.onclick = function(){ testSingleModelFromTable(item.id); };
+    tdAct.appendChild(btnRe);
+
+    tr.append(tdSt, tdM, tdLat, tdSp, tdNote, tdAct);
+    tbl.appendChild(tr);
+  });
+}
+
+async function chooseBenchModel(modelId){
+  populateGeminiModelSelect(modelId, []);
+  var sel = document.getElementById('myGeminiModel');
+  if(sel) sel.value = modelId;
+  var found = lastBenchResults.find(function(x){ return x.id === modelId; });
+  if(found) renderModelSpecsCard(found, found.latency_ms, found.reply);
+  if(myGeminiCache.has_key){
+    var r = await fetch('/api/me/gemini-key', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: modelId })
+    });
+    if(r.ok){
+      aiState.geminiModel = modelId;
+      mcToast('Đã ưu tiên và lưu model ' + modelId + '.', 'success');
+      await loadMyGeminiKey();
+      return;
+    }
+  }
+  mcToast('Đã chọn model ' + modelId + ' — bấm "Lưu API Key & Model" để áp dụng.', 'info');
+}
+
+async function testSingleModelFromTable(modelId){
+  populateGeminiModelSelect(modelId, []);
+  var sel = document.getElementById('myGeminiModel');
+  if(sel) sel.value = modelId;
+  await testMyGeminiKey(modelId);
+}
+
+async function testMyGeminiKey(overrideModel){
   var inp = document.getElementById('myGeminiKeyInput');
   var modelSel = document.getElementById('myGeminiModel');
   var btn = document.getElementById('myGeminiTestBtn');
   var apiKey = inp ? inp.value.trim() : '';
-  var model = modelSel ? modelSel.value : '${DEFAULT_GEMINI_MODEL}';
+  var model = overrideModel || (modelSel ? modelSel.value : '${DEFAULT_GEMINI_MODEL}');
   if(btn){ btn.disabled = true; btn.textContent = 'Đang kiểm tra...'; }
   renderGeminiTestBox('myGeminiTestMsg', true, 'Đang gọi thử Google Gemini API với model ' + model + '...');
   try {
@@ -2492,12 +2661,13 @@ async function testMyGeminiKey(){
     if(Array.isArray(d.available_models) && d.available_models.length){
       populateGeminiModelSelect(model, d.available_models);
     }
+    if(d.model_specs) renderModelSpecsCard(d.model_specs, d.latency_ms, d.reply);
     if(!r.ok || !d.ok){
       var errTxt = (d.error || 'Kiểm tra thất bại.');
       if(Array.isArray(d.available_models) && d.available_models.length){
-        errTxt += ' (Các model key này hỗ trợ đã được thêm vào ô chọn Model ở trên.)';
+        errTxt += ' (Các model khả dụng đã được nạp vào ô Model; anh có thể bấm "Test & ưu tiên model tốt nhất".)';
       }
-      renderGeminiTestBox('myGeminiTestMsg', false, 'Lỗi: ' + errTxt);
+      renderGeminiTestBox('myGeminiTestMsg', false, 'Lỗi (' + model + '): ' + errTxt);
       return;
     }
     var srcLabel = d.key_source === 'input' ? 'key vừa nhập (chưa lưu)' : (d.key_source === 'user' ? 'key đã lưu của bạn' : 'key hệ thống');
@@ -2509,7 +2679,54 @@ async function testMyGeminiKey(){
   } catch (e) {
     renderGeminiTestBox('myGeminiTestMsg', false, 'Lỗi kết nối khi test Google Gemini API.');
   } finally {
-    if(btn){ btn.disabled = false; btn.textContent = 'Test key & model'; }
+    if(btn){ btn.disabled = false; btn.textContent = 'Test model đang chọn'; }
+  }
+}
+
+async function benchmarkMyGeminiModels(){
+  var inp = document.getElementById('myGeminiKeyInput');
+  var btn = document.getElementById('myGeminiBenchBtn');
+  var apiKey = inp ? inp.value.trim() : '';
+  if(btn){ btn.disabled = true; btn.textContent = 'Đang test các model...'; }
+  renderGeminiTestBox('myGeminiTestMsg', true, 'Đang lấy danh sách model từ Google và kiểm tra song song tốc độ / quota từng model...');
+  try {
+    var payload = { auto_apply: (!apiKey && Boolean(myGeminiCache.has_key)) };
+    if(apiKey) payload.api_key = apiKey;
+    var r = await fetch('/api/me/gemini-key/test-models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){
+      renderGeminiTestBox('myGeminiTestMsg', false, 'Lỗi: ' + (d.error || 'Không thể test danh sách model.'));
+      return;
+    }
+    var bestId = d.best_model ? d.best_model.id : '';
+    if(Array.isArray(d.available_models) && d.available_models.length){
+      populateGeminiModelSelect(bestId || undefined, d.available_models);
+    }
+    renderBenchTable(d.results || [], bestId, d.total_available || 0);
+    if(d.best_model){
+      var sel = document.getElementById('myGeminiModel');
+      if(sel) sel.value = bestId;
+      renderModelSpecsCard(d.best_model, d.best_model.latency_ms, d.best_model.reply);
+      var msg = 'Model ưu tiên tốt nhất: ' + bestId + ' (' + (d.best_model.latency_ms || 0) + 'ms · Output ' + formatTokenLimit(d.best_model.output_token_limit) + ').';
+      if(d.auto_applied){
+        aiState.geminiModel = bestId;
+        msg += ' Đã tự lưu làm model mặc định cho tài khoản!';
+        await loadMyGeminiKey();
+      } else {
+        msg += ' Đã chọn sẵn trong ô Model — bấm "Lưu API Key & Model" để lưu.';
+      }
+      renderGeminiTestBox('myGeminiTestMsg', true, msg);
+    } else {
+      renderGeminiTestBox('myGeminiTestMsg', false, 'Không có model nào phản hồi OK (có thể key hết hạn mức 429 hoặc chưa bật quyền). Xem chi tiết bảng bên dưới.');
+    }
+  } catch (e) {
+    renderGeminiTestBox('myGeminiTestMsg', false, 'Lỗi kết nối khi test danh sách model.');
+  } finally {
+    if(btn){ btn.disabled = false; btn.textContent = 'Test & ưu tiên model tốt nhất'; }
   }
 }
 
@@ -3349,10 +3566,12 @@ function syncAiAutoKeyUi(){
   var hint = document.getElementById('aiAutoHint');
   var stTxt = document.getElementById('aiKeyStatusText');
   var testBtn = document.getElementById('aiQuickTestBtn');
+  var benchBtn = document.getElementById('aiQuickBenchBtn');
   var manageBtn = document.getElementById('aiManageKeyBtn');
   var ready = Boolean(aiState.geminiReady);
   if(btn) btn.disabled = !ready;
   if(testBtn) testBtn.style.display = ready ? '' : 'none';
+  if(benchBtn) benchBtn.style.display = ready ? '' : 'none';
   if(stTxt){
     if(aiState.geminiSource === 'user'){
       stTxt.innerHTML = '';
@@ -3399,11 +3618,40 @@ async function quickTestGeminiInModal(){
       renderGeminiTestBox('aiQuickTestMsg', false, 'Lỗi: ' + (d.error || 'Key hoặc model chưa sẵn sàng.'));
       return;
     }
-    renderGeminiTestBox('aiQuickTestMsg', true, 'Sẵn sàng! model ' + d.model + ' · ' + (d.latency_ms || 0) + 'ms · phản hồi "' + (d.reply || 'OK') + '"');
+    renderGeminiTestBox('aiQuickTestMsg', true, 'Sẵn sàng! model ' + d.model + ' · ' + (d.latency_ms || 0) + 'ms · In/Out ' + formatTokenLimit(d.model_specs && d.model_specs.input_token_limit) + '/' + formatTokenLimit(d.model_specs && d.model_specs.output_token_limit) + ' · "' + (d.reply || 'OK') + '"');
   } catch (e) {
     renderGeminiTestBox('aiQuickTestMsg', false, 'Lỗi kết nối khi test Google API Key.');
   } finally {
-    if(btn){ btn.disabled = false; btn.textContent = 'Test key & model'; }
+    if(btn){ btn.disabled = false; btn.textContent = 'Test model này'; }
+  }
+}
+async function quickBenchmarkGeminiInModal(){
+  var btn = document.getElementById('aiQuickBenchBtn');
+  if(btn){ btn.disabled = true; btn.textContent = 'Đang chọn...'; }
+  renderGeminiTestBox('aiQuickTestMsg', true, 'Đang kiểm tra các model để ưu tiên model chạy tốt nhất...');
+  try {
+    var r = await fetch('/api/me/gemini-key/test-models', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ auto_apply: aiState.geminiSource === 'user' })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){
+      renderGeminiTestBox('aiQuickTestMsg', false, 'Lỗi: ' + (d.error || 'Không thể kiểm tra danh sách model.'));
+      return;
+    }
+    if(d.best_model){
+      aiState.geminiModel = d.best_model.id;
+      document.getElementById('aiGeminiModelTxt').textContent = 'Gemini (' + d.best_model.id + ')';
+      syncAiAutoKeyUi();
+      renderGeminiTestBox('aiQuickTestMsg', true, 'Ưu tiên: ' + d.best_model.id + ' (' + (d.best_model.latency_ms || 0) + 'ms · Out ' + formatTokenLimit(d.best_model.output_token_limit) + ' · ' + d.ok_count + '/' + d.tested_count + ' model OK)' + (d.auto_applied ? ' — đã lưu!' : ''));
+    } else {
+      renderGeminiTestBox('aiQuickTestMsg', false, 'Không có model nào khả dụng lúc này (' + (d.tested_count || 0) + ' đã test).');
+    }
+  } catch (e) {
+    renderGeminiTestBox('aiQuickTestMsg', false, 'Lỗi kết nối khi kiểm tra các model.');
+  } finally {
+    if(btn){ btn.disabled = false; btn.textContent = 'Chọn model tốt nhất'; }
   }
 }
 async function aiGenerateAuto(){
@@ -4378,6 +4626,7 @@ const JSON_MUTATION_PATHS = new Set([
   "/api/change-password",
   "/api/me/gemini-key",
   "/api/me/gemini-key/test",
+  "/api/me/gemini-key/test-models",
   "/api/leads",
   "/api/track",
 ]);
@@ -4822,54 +5071,83 @@ async function handleRequest(req, env, url, path) {
       return json({ ok: true });
     }
 
+    async function resolveGeminiKeyForTest(env, user, rawInputKey) {
+      if (rawInputKey && (rawInputKey.length < 10 || rawInputKey.length > 256 || /\s/.test(rawInputKey))) {
+        return { error: "Google API Key không hợp lệ (10–256 ký tự, không chứa khoảng trắng).", status: 400 };
+      }
+      const row = await env.DB.prepare(
+        "SELECT gemini_api_key_enc, gemini_model FROM users WHERE id = ?"
+      ).bind(user.id).first();
+      if (rawInputKey) return { key: rawInputKey, source: "input", row };
+      if (row && row.gemini_api_key_enc) {
+        const secret = String(env.USER_KEY_SECRET || "").trim();
+        if (!secret) {
+          return { error: "Server chưa cấu hình khóa mã hóa USER_KEY_SECRET.", status: 500 };
+        }
+        try {
+          return { key: await decryptSecretValue(row.gemini_api_key_enc, secret), source: "user", row };
+        } catch (_) {
+          return { error: "Không giải mã được API Key đã lưu. Vui lòng nhập lại và lưu key mới.", status: 400 };
+        }
+      }
+      if (String(env.GEMINI_API_KEY || "").trim()) {
+        return { key: String(env.GEMINI_API_KEY).trim(), source: "server", row };
+      }
+      return { error: "Chưa có Google API Key để kiểm tra. Hãy dán key vào ô trên trước.", status: 400 };
+    }
+
     if (path === "/api/me/gemini-key/test" && req.method === "POST") {
       const user = await getSessionUser(req, env);
       if (!user) return json({ error: "Chua dang nhap" }, 401);
       const body = await readJsonBody(req);
       if (!body) return json({ error: "Du lieu khong hop le" }, 400);
       const rawInputKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
-      if (rawInputKey && (rawInputKey.length < 10 || rawInputKey.length > 256 || /\s/.test(rawInputKey))) {
-        return json({ ok: false, error: "Google API Key không hợp lệ (10–256 ký tự, không chứa khoảng trắng)." }, 400);
-      }
-      const row = await env.DB.prepare(
-        "SELECT gemini_api_key_enc, gemini_model FROM users WHERE id = ?"
-      ).bind(user.id).first();
-      let keyToTest = rawInputKey;
-      let keySource = rawInputKey ? "input" : "none";
-      if (!keyToTest && row && row.gemini_api_key_enc) {
-        const secret = String(env.USER_KEY_SECRET || "").trim();
-        if (!secret) {
-          return json({ ok: false, error: "Server chưa cấu hình khóa mã hóa USER_KEY_SECRET." }, 500);
-        }
-        try {
-          keyToTest = await decryptSecretValue(row.gemini_api_key_enc, secret);
-          keySource = "user";
-        } catch (_) {
-          return json({ ok: false, error: "Không giải mã được API Key đã lưu. Vui lòng nhập lại và lưu key mới." }, 400);
-        }
-      }
-      if (!keyToTest && String(env.GEMINI_API_KEY || "").trim()) {
-        keyToTest = String(env.GEMINI_API_KEY).trim();
-        keySource = "server";
-      }
-      if (!keyToTest) {
-        return json({ ok: false, error: "Chưa có Google API Key để kiểm tra. Hãy dán key vào ô trên trước." }, 400);
-      }
+      const resolved = await resolveGeminiKeyForTest(env, user, rawInputKey);
+      if (resolved.error) return json({ ok: false, error: resolved.error }, resolved.status || 400);
       const requestedModel = typeof body.model === "string" && body.model.trim()
         ? body.model.trim()
-        : String((row && row.gemini_model) || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
+        : String((resolved.row && resolved.row.gemini_model) || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
       try {
-        const result = await testGeminiKeyAndModel(keyToTest, requestedModel);
-        return json({ ...result, key_source: keySource });
+        const result = await testGeminiKeyAndModel(resolved.key, requestedModel);
+        return json({ ...result, key_source: resolved.source });
       } catch (err) {
         return json({
           ok: false,
           valid: false,
           model: requestedModel,
-          key_source: keySource,
+          key_source: resolved.source,
           status: (err && err.status) || 400,
+          model_specs: (err && err.model_specs) || null,
           available_models: (err && Array.isArray(err.available_models)) ? err.available_models : [],
           error: err && err.message ? err.message : "Kiểm tra Google API Key thất bại.",
+        }, 400);
+      }
+    }
+
+    if (path === "/api/me/gemini-key/test-models" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const rawInputKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
+      const resolved = await resolveGeminiKeyForTest(env, user, rawInputKey);
+      if (resolved.error) return json({ ok: false, error: resolved.error }, resolved.status || 400);
+      const modelsParam = Array.isArray(body.models) && body.models.length ? body.models : null;
+      try {
+        const report = await benchmarkGeminiModels(resolved.key, { models: modelsParam, maxModels: 6 });
+        let autoApplied = false;
+        if (body.auto_apply && resolved.source === "user" && report.best_model && report.best_model.id) {
+          await env.DB.prepare("UPDATE users SET gemini_model = ? WHERE id = ?")
+            .bind(report.best_model.id, user.id)
+            .run();
+          autoApplied = true;
+        }
+        return json({ ...report, key_source: resolved.source, auto_applied: autoApplied });
+      } catch (err) {
+        return json({
+          ok: false,
+          error: err && err.message ? err.message : "Không thể kiểm tra danh sách model Gemini.",
+          status: (err && err.status) || 400,
         }, 400);
       }
     }

@@ -32,7 +32,59 @@ function scrubSecretText(text, secret) {
   return msg.split(secret).join("***");
 }
 
-export async function listGeminiModels(apiKey) {
+function extractModelMeta(m) {
+  const id = String(m?.name || "").replace(/^models\//, "").trim();
+  if (!isValidGeminiModelId(id) || !/^gemini/i.test(id)) return null;
+  const supported = Array.isArray(m?.supportedGenerationMethods)
+    ? m.supportedGenerationMethods.filter((x) => typeof x === "string")
+    : [];
+  if (!supported.includes("generateContent")) return null;
+  return {
+    id,
+    display_name: String(m?.displayName || id).trim().slice(0, 80),
+    description: String(m?.description || "").trim().slice(0, 180),
+    version: String(m?.version || "").trim().slice(0, 40),
+    input_token_limit: Number(m?.inputTokenLimit || 0) || 0,
+    output_token_limit: Number(m?.outputTokenLimit || 0) || 0,
+    temperature: typeof m?.temperature === "number" ? m.temperature : null,
+    thinking: Boolean(m?.thinking),
+    supported_methods: supported,
+  };
+}
+
+export function isArticleWritingGeminiModel(modelId) {
+  const id = String(modelId || "").toLowerCase();
+  if (!id.startsWith("gemini-")) return false;
+  if (/(embedding|aqa|imagen|veo|tts|audio|live|robotics|computer-use|image-generation|image-preview|transcribe|whisper|learnlm)/i.test(id)) {
+    return false;
+  }
+  return true;
+}
+
+function baseModelPreferenceScore(id) {
+  const s = String(id || "").toLowerCase();
+  let score = 100;
+  if (s === "gemini-2.5-flash") score = 1000;
+  else if (s === "gemini-2.5-pro") score = 940;
+  else if (s === "gemini-2.5-flash-lite") score = 900;
+  else if (s === "gemini-2.0-flash") score = 860;
+  else if (s === "gemini-2.0-flash-lite") score = 810;
+  else if (s === "gemini-1.5-flash") score = 740;
+  else if (s === "gemini-1.5-pro") score = 710;
+  else if (/^gemini-3/.test(s) && s.includes("flash")) score = 970;
+  else if (/^gemini-3/.test(s) && s.includes("pro")) score = 930;
+  else if (/^gemini-2\.5/.test(s) && s.includes("flash")) score = 880;
+  else if (/^gemini-2\.5/.test(s) && s.includes("pro")) score = 850;
+  else if (/^gemini-2\.0/.test(s) && s.includes("flash")) score = 790;
+  else if (s.includes("flash")) score = 600;
+  else if (s.includes("pro")) score = 560;
+  // Slightly prefer GA models over preview/exp/tuning variants
+  if (/(preview|exp|experimental|001|002|latest)/i.test(s)) score -= 25;
+  if (/(lite)/i.test(s)) score -= 10;
+  return score;
+}
+
+export async function listGeminiModelsDetailed(apiKey) {
   const key = String(apiKey || "").trim();
   if (!key) throw new Error("Thiếu Google Gemini API Key.");
   const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100", {
@@ -51,12 +103,103 @@ export async function listGeminiModels(apiKey) {
     }
     throw Object.assign(new Error(`Không kiểm tra được danh sách model (${rawMsg}).`), { status: resp.status });
   }
-  const models = Array.isArray(data.models) ? data.models : [];
-  const available = models
-    .filter((m) => Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
-    .map((m) => String(m.name || "").replace(/^models\//, "").trim())
-    .filter((id) => isValidGeminiModelId(id) && /^gemini/i.test(id));
-  return [...new Set(available)];
+  const rawModels = Array.isArray(data.models) ? data.models : [];
+  const seen = new Set();
+  const detailed = [];
+  for (const m of rawModels) {
+    const meta = extractModelMeta(m);
+    if (meta && !seen.has(meta.id)) {
+      seen.add(meta.id);
+      detailed.push(meta);
+    }
+  }
+  detailed.sort((a, b) => baseModelPreferenceScore(b.id) - baseModelPreferenceScore(a.id));
+  return detailed;
+}
+
+export async function listGeminiModels(apiKey) {
+  const detailed = await listGeminiModelsDetailed(apiKey);
+  return detailed.map((m) => m.id);
+}
+
+async function pingSingleGeminiModel(key, modelMeta, timeoutMs = 15000) {
+  const model = modelMeta.id;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const started = Date.now();
+  try {
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": key,
+      },
+      signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: "Trả lời đúng 1 từ: OK" }] }],
+        generationConfig: {
+          temperature: 0,
+          maxOutputTokens: 128,
+        },
+      }),
+    });
+    const latency_ms = Math.max(0, Date.now() - started);
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const rawMsg = scrubSecretText(data?.error?.message || `HTTP ${resp.status}`, key);
+      let friendly = `Lỗi (${rawMsg})`;
+      if (resp.status === 429) friendly = "Hết hạn mức / quota tạm thời (HTTP 429)";
+      else if (resp.status === 404) friendly = "Không tồn tại hoặc ngừng hỗ trợ (HTTP 404)";
+      else if (resp.status === 400 || resp.status === 401 || resp.status === 403) friendly = `Bị từ chối quyền / key (HTTP ${resp.status}): ${rawMsg}`;
+      else if (resp.status === 503) friendly = "Google đang quá tải (HTTP 503)";
+      return {
+        ...modelMeta,
+        ok: false,
+        status: resp.status,
+        latency_ms,
+        reply: "",
+        error: friendly,
+        score: -1,
+      };
+    }
+    const reply = String(data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "")
+      .trim()
+      .slice(0, 60);
+    if (!reply) {
+      return {
+        ...modelMeta,
+        ok: false,
+        status: 502,
+        latency_ms,
+        reply: "",
+        error: "Phản hồi rỗng từ model",
+        score: -1,
+      };
+    }
+    // Score working models: base preference + speed bonus + output capacity bonus
+    const speedBonus = Math.max(0, 120 - Math.round(latency_ms / 50));
+    const capBonus = modelMeta.output_token_limit >= 16384 ? 20 : modelMeta.output_token_limit >= 8192 ? 10 : 0;
+    return {
+      ...modelMeta,
+      ok: true,
+      status: resp.status,
+      latency_ms,
+      reply,
+      error: "",
+      score: baseModelPreferenceScore(model) + speedBonus + capBonus,
+    };
+  } catch (err) {
+    const latency_ms = Math.max(0, Date.now() - started);
+    const errMsg = scrubSecretText((err && err.message) || "Hết thời gian chờ", key);
+    return {
+      ...modelMeta,
+      ok: false,
+      status: 0,
+      latency_ms,
+      reply: "",
+      error: `Lỗi kết nối / timeout: ${errMsg}`,
+      score: -1,
+    };
+  }
 }
 
 export async function testGeminiKeyAndModel(apiKey, requestedModel = "") {
@@ -67,81 +210,120 @@ export async function testGeminiKeyAndModel(apiKey, requestedModel = "") {
     throw new Error("Tên model Gemini không hợp lệ.");
   }
 
-  let availableModels = [];
+  let detailedModels = [];
   let listWarning = "";
   try {
-    availableModels = await listGeminiModels(key);
+    detailedModels = await listGeminiModelsDetailed(key);
   } catch (err) {
-    // Hard-stop on invalid/unauthorized key
     if (err && (err.status === 400 || err.status === 401 || err.status === 403)) {
       throw err;
     }
     listWarning = err && err.message ? err.message : "";
   }
+  const availableModels = detailedModels.map((m) => m.id);
+  const foundMeta = detailedModels.find((m) => m.id === model) || {
+    id: model,
+    display_name: model,
+    description: "",
+    version: "",
+    input_token_limit: 0,
+    output_token_limit: 0,
+    temperature: null,
+    thinking: false,
+    supported_methods: ["generateContent"],
+  };
 
   if (availableModels.length && !availableModels.includes(model)) {
     const suggest = availableModels.slice(0, 6).join(", ");
     throw Object.assign(
       new Error(`Model "${model}" không khả dụng với API Key này. Hãy chọn model khác (vd: ${suggest}).`),
-      { status: 404, available_models: availableModels }
+      { status: 404, available_models: availableModels, model_specs: foundMeta }
     );
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const started = Date.now();
-  const resp = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": key,
-    },
-    signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined,
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: "Trả lời đúng 1 từ: OK" }] }],
-      generationConfig: {
-        temperature: 0,
-        maxOutputTokens: 128,
-      },
-    }),
-  });
-  const latency_ms = Math.max(0, Date.now() - started);
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    const rawMsg = scrubSecretText(data?.error?.message || `HTTP ${resp.status}`, key);
-    if (resp.status === 429) {
-      throw Object.assign(
-        new Error(`Key hợp lệ nhưng model "${model}" đang hết hạn mức miễn phí (HTTP 429). Thử chọn model khác hoặc chờ reset quota.`),
-        { status: 429, available_models: availableModels }
-      );
-    }
-    if (resp.status === 404) {
-      throw Object.assign(
-        new Error(`Model "${model}" không tồn tại hoặc đã ngừng hỗ trợ (${rawMsg}).`),
-        { status: 404, available_models: availableModels }
-      );
-    }
+  const res = await pingSingleGeminiModel(key, foundMeta, 20000);
+  if (!res.ok) {
     throw Object.assign(
-      new Error(`Lỗi kiểm tra Gemini (${rawMsg}).`),
-      { status: resp.status, available_models: availableModels }
-    );
-  }
-  const reply = String(data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "")
-    .trim()
-    .slice(0, 60);
-  if (!reply) {
-    throw Object.assign(
-      new Error(`Model "${model}" phản hồi rỗng.`),
-      { status: 502, available_models: availableModels }
+      new Error(res.error || `Lỗi kiểm tra model "${model}".`),
+      { status: res.status || 400, available_models: availableModels, model_specs: res }
     );
   }
   return {
     ok: true,
     valid: true,
     model,
-    latency_ms,
-    reply,
+    latency_ms: res.latency_ms,
+    reply: res.reply,
+    model_specs: res,
     available_models: availableModels,
     warning: listWarning,
+  };
+}
+
+export async function benchmarkGeminiModels(apiKey, { models = null, maxModels = 6 } = {}) {
+  const key = String(apiKey || "").trim();
+  if (!key) throw new Error("Chưa có Google Gemini API Key để kiểm tra.");
+  const detailedModels = await listGeminiModelsDetailed(key);
+  const availableModels = detailedModels.map((m) => m.id);
+  const byId = new Map(detailedModels.map((m) => [m.id, m]));
+
+  const limit = Math.max(1, Math.min(8, Math.round(Number(maxModels) || 6)));
+  let targets = [];
+  if (Array.isArray(models) && models.length) {
+    const uniq = [...new Set(models.map((x) => String(x || "").trim()).filter(isValidGeminiModelId))];
+    targets = uniq.slice(0, limit).map((id) => byId.get(id) || {
+      id,
+      display_name: id,
+      description: "",
+      version: "",
+      input_token_limit: 0,
+      output_token_limit: 0,
+      temperature: null,
+      thinking: false,
+      supported_methods: ["generateContent"],
+    });
+  } else {
+    const writingCandidates = detailedModels.filter((m) => isArticleWritingGeminiModel(m.id));
+    targets = (writingCandidates.length ? writingCandidates : detailedModels).slice(0, limit);
+  }
+
+  if (!targets.length) {
+    return {
+      ok: true,
+      valid: false,
+      best_model: null,
+      results: [],
+      total_available: detailedModels.length,
+      tested_count: 0,
+      ok_count: 0,
+      available_models: availableModels,
+    };
+  }
+
+  const results = await Promise.all(targets.map((meta) => pingSingleGeminiModel(key, meta, 12000)));
+  results.sort((a, b) => {
+    if (a.ok !== b.ok) return a.ok ? -1 : 1;
+    if (a.ok && b.ok) {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.latency_ms - b.latency_ms;
+    }
+    // Group rate-limited (429) above permanent errors (404)
+    if (a.status === 429 && b.status !== 429) return -1;
+    if (b.status === 429 && a.status !== 429) return 1;
+    return baseModelPreferenceScore(b.id) - baseModelPreferenceScore(a.id);
+  });
+
+  const best = results.find((r) => r.ok) || null;
+  const okCount = results.filter((r) => r.ok).length;
+  return {
+    ok: true,
+    valid: okCount > 0,
+    best_model: best,
+    results,
+    total_available: detailedModels.length,
+    tested_count: results.length,
+    ok_count: okCount,
+    available_models: availableModels,
   };
 }
 
