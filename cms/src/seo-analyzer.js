@@ -41,6 +41,7 @@ export function analyzePostSeo(input) {
   const seoTitleRaw = String(input?.seo_title || "").trim();
   const effectiveTitle = seoTitleRaw || title;
   const slug = String(input?.slug || "").trim() || slugifyVi(title);
+  const permalink = String(input?.permalink || "").trim() || `/bai-viet/${slug}`;
   const metaDesc = String(input?.meta_description || "").trim();
   const keyword = String(input?.focus_keyword || "").trim();
   const kwLower = keyword.toLowerCase();
@@ -135,9 +136,9 @@ export function analyzePostSeo(input) {
   if (!keyword) {
     addSeo("kw_slug", "bad", "Từ khóa trong Đường dẫn (Slug)", "Cần nhập từ khóa chính để kiểm tra đường dẫn.", 10);
   } else if (kwSlug && slug.includes(kwSlug)) {
-    addSeo("kw_slug", "good", "Từ khóa trong Đường dẫn (Slug)", `Đường dẫn /bai-viet/${slug} chứa từ khóa.`, 10);
+    addSeo("kw_slug", "good", "Từ khóa trong Đường dẫn (Slug)", `Đường dẫn ${permalink} chứa từ khóa.`, 10);
   } else {
-    addSeo("kw_slug", "bad", "Từ khóa trong Đường dẫn (Slug)", `Slug "/bai-viet/${slug}" chưa chứa "${kwSlug}".`, 10);
+    addSeo("kw_slug", "bad", "Từ khóa trong Đường dẫn (Slug)", `Slug "${permalink}" chưa chứa "${kwSlug}".`, 10);
   }
 
   // 5. Meta description length & keyword (120-160 chars)
@@ -174,19 +175,46 @@ export function analyzePostSeo(input) {
     addSeo("kw_intro", "bad", "Từ khóa ở đoạn mở đầu", "Hãy đưa từ khóa chính vào 100 từ đầu tiên của bài.", 10);
   }
 
-  // 7. Keyword density (0.5% - 2.5%)
+  // 7. Keyword density (Vietnamese-aware: evaluate by natural occurrence spacing + show % reference)
+  const wordsPerHit = kwCount > 0 ? totalWords / kwCount : 0;
   if (!keyword || totalWords === 0) {
     addSeo("kw_density", "bad", "Mật độ từ khóa", "Chưa đủ dữ liệu kiểm tra mật độ từ khóa.", 10);
   } else if (kwCount === 0) {
     addSeo("kw_density", "bad", "Mật độ từ khóa", "Từ khóa chính chưa xuất hiện trong nội dung bài.", 10);
-  } else if (density >= 0.5 && density <= 2.5) {
-    addSeo("kw_density", "good", "Mật độ từ khóa", `${density.toFixed(1)}% (${kwCount} lần) — chuẩn 0.5%–2.5%.`, 10);
-  } else if (density > 2.5 && density <= 3.5) {
-    addSeo("kw_density", "ok", "Mật độ từ khóa", `${density.toFixed(1)}% (${kwCount} lần) — hơi cao, tránh lặp quá nhiều.`, 10);
-  } else if (density > 3.5) {
-    addSeo("kw_density", "bad", "Mật độ từ khóa", `${density.toFixed(1)}% (${kwCount} lần) — nhồi nhét từ khóa (>3.5%).`, 10);
+  } else if (totalWords < 150) {
+    addSeo("kw_density", kwCount >= 1 && kwCount <= 3 ? "good" : "ok", "Mật độ từ khóa", `${kwCount} lần (${density.toFixed(1)}%) — hãy viết thêm nội dung để cân đối tự nhiên.`, 10);
+  } else if (wordsPerHit >= 90 && wordsPerHit <= 320) {
+    addSeo(
+      "kw_density",
+      "good",
+      "Mật độ từ khóa",
+      `${kwCount} lần (~1 lần / ${Math.round(wordsPerHit)} từ, mật độ chữ ${density.toFixed(1)}%) — phân bổ tự nhiên cho tiếng Việt.`,
+      10
+    );
+  } else if (wordsPerHit >= 60 && wordsPerHit < 90) {
+    addSeo(
+      "kw_density",
+      "ok",
+      "Mật độ từ khóa",
+      `${kwCount} lần (~1 lần / ${Math.round(wordsPerHit)} từ, ${density.toFixed(1)}%) — hơi dày, nên giãn bớt bằng từ đồng nghĩa.`,
+      10
+    );
+  } else if (wordsPerHit < 60) {
+    addSeo(
+      "kw_density",
+      "bad",
+      "Mật độ từ khóa",
+      `${kwCount} lần (~1 lần / ${Math.round(wordsPerHit)} từ, ${density.toFixed(1)}%) — lặp quá dày / nguy cơ nhồi nhét từ khóa.`,
+      10
+    );
   } else {
-    addSeo("kw_density", "ok", "Mật độ từ khóa", `${density.toFixed(1)}% (${kwCount} lần) — nên nhắc lại tự nhiên thêm 1–2 lần.`, 10);
+    addSeo(
+      "kw_density",
+      "ok",
+      "Mật độ từ khóa",
+      `${kwCount} lần (~1 lần / ${Math.round(wordsPerHit)} từ, ${density.toFixed(1)}%) — khá thưa, có thể nhắc thêm 1–2 lần tự nhiên.`,
+      10
+    );
   }
 
   // 8. Subheadings H2/H3 & keyword in H2/H3

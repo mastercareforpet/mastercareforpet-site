@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Google API Key riêng cho từng nhân viên</title>
+<style>
+  *{box-sizing:border-box;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f1f5f9;color:#0f172a;margin:0;padding:20px;line-height:1.45;}
+  h1{font-size:18px;color:#1c3d5a;margin:0 0 4px;}
+  .sub{font-size:12.5px;color:#475569;margin:0 0 18px;}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start;}
+  @media(max-width:860px){.cols{grid-template-columns:1fr;}}
+  .col{background:#fff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,.05);}
+  .col-head{padding:10px 14px;font-size:12.5px;font-weight:800;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+  .col-head.now{background:#fef2f2;color:#991b1b;border-bottom:1px solid #fecaca;}
+  .col-head.next{background:#f0fdf4;color:#166534;border-bottom:1px solid #bbf7d0;}
+  .col-body{padding:14px;}
+  .tag{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fff;border:1px solid currentColor;}
+  .sec-title{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:#475569;margin:0 0 8px;}
+  .mock-box{border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#f8fafc;margin-bottom:12px;}
+  .mock-box:last-child{margin-bottom:0;}
+  .mock-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:7px;margin-bottom:9px;border-bottom:1px solid #e2e8f0;font-size:12.5px;font-weight:700;color:#1c3d5a;}
+  .teal-card{background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:11px;}
+  .teal-top{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#115e59;margin-bottom:8px;}
+  .lbl{display:block;font-size:11.5px;font-weight:700;color:#334155;margin:8px 0 4px;}
+  .lbl.teal{color:#115e59;margin-top:0;}
+  .row{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;}
+  .inp{width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:12px;background:#fff;color:#0f172a;}
+  .inp.mono{font-family:Consolas,monospace;}
+  .btn{display:inline-flex;align-items:center;justify-content:center;padding:6px 10px;border-radius:7px;font-size:11.5px;font-weight:700;border:none;cursor:default;white-space:nowrap;}
+  .btn-teal{background:#0f766e;color:#fff;}
+  .btn-navy{background:#1c3d5a;color:#fff;}
+  .btn-out{background:#fff;color:#1c3d5a;border:1px solid #cbd5e1;}
+  .btn-danger{background:#fff;color:#b91c1c;border:1px solid #fecaca;}
+  .btn-block{width:100%;padding:9px;margin-top:8px;}
+  .hint{font-size:11px;color:#475569;margin-top:6px;}
+  .note-bad{margin-top:8px;padding:7px 9px;background:#fef2f2;border:1px dashed #fca5a5;border-radius:6px;font-size:11px;color:#991b1b;}
+  .note-ok{margin-top:8px;padding:7px 9px;background:#f0fdf4;border:1px dashed #86efac;border-radius:6px;font-size:11px;color:#166534;}
+  .tabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;}
+  .tab{font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;background:#fff;border:1px solid #cbd5e1;color:#475569;}
+  .tab.active{background:#1c3d5a;border-color:#1c3d5a;color:#fff;}
+  .status-line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #99f6e4;border-radius:7px;padding:8px 10px;font-size:12px;}
+  .pill-ok{display:inline-block;padding:2px 8px;border-radius:999px;background:#dcfce7;color:#166534;font-size:10.5px;font-weight:700;}
+  .pill-warn{display:inline-block;padding:2px 8px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:10.5px;font-weight:700;}
+  .tbl{width:100%;border-collapse:collapse;font-size:11.5px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;overflow:hidden;}
+  .tbl th,.tbl td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;}
+  .tbl th{background:#f1f5f9;font-size:10.5px;color:#475569;text-transform:uppercase;}
+  .tbl tr:last-child td{border-bottom:none;}
+  .divider{height:1px;background:#e2e8f0;margin:12px 0;}
+</style>
+</head>
+<body>
+  <h1>Google (Gemini) API Key riêng cho từng tài khoản nhân viên</h1>
+  <p class="sub">So sánh luồng hiện tại trong <b>/quan-tri</b> với đề xuất lưu key riêng theo tài khoản để nhân viên tự gắn 1 lần và dùng lâu dài.</p>
+
+  <div class="cols">
+    <!-- HIỆN TẠI -->
+    <div class="col">
+      <div class="col-head now">
+        <span>HIỆN TẠI (chỉ nhớ tạm theo phiên)</span>
+        <span class="tag">Mất khi F5</span>
+      </div>
+      <div class="col-body">
+        <div class="sec-title">1. Trong popup "AI Tạo từ Link" (#aiModal)</div>
+        <div class="mock-box">
+          <div class="mock-head">
+            <span>Sinh bài viết chuẩn SEO</span>
+            <span style="font-size:11px;color:#475569;">Tab: Tự động 1-click</span>
+          </div>
+          <div class="teal-card">
+            <div class="teal-top">
+              <b>Gemini (gemini-2.5-flash)</b>
+              <span>Còn 0/20 lượt hôm nay</span>
+            </div>
+            <label class="lbl teal">Gemini API Key riêng của bạn (tùy chọn - không lưu lại)</label>
+            <div class="row">
+              <div class="inp mono" style="color:#94a3b8;">Dán AIza... (tải lại trang là mất)</div>
+              <div class="btn btn-out">Hiện</div>
+              <div class="btn btn-out">Xóa</div>
+            </div>
+            <div class="btn btn-teal btn-block" style="opacity:.65;">Sinh bài chuẩn SEO + Chèn link + Gợi ý ảnh</div>
+          </div>
+          <div class="note-bad">
+            Bất tiện: Nhân viên phải dán lại key mỗi lần mở lại trình duyệt/F5. Không có chỗ lưu key gắn với tài khoản nhân viên.
+          </div>
+        </div>
+
+        <div class="sec-title">2. Tab "Đổi mật khẩu"</div>
+        <div class="mock-box">
+          <div class="tabs">
+            <div class="tab">Viết bài mới</div>
+            <div class="tab">Sản phẩm</div>
+            <div class="tab">Quản lý nhân viên</div>
+            <div class="tab active">Đổi mật khẩu</div>
+          </div>
+          <label class="lbl">Mật khẩu hiện tại</label>
+          <div class="inp" style="color:#94a3b8;">********</div>
+          <label class="lbl">Mật khẩu mới</label>
+          <div class="inp" style="color:#94a3b8;">********</div>
+          <div class="btn btn-navy" style="margin-top:9px;">Đổi mật khẩu</div>
+          <div class="note-bad">Chưa có ô lưu Google API Key cho tài khoản.</div>
+        </div>
+
+        <div class="sec-title">3. Tab "Quản lý nhân viên" (Admin)</div>
+        <div class="mock-box">
+          <table class="tbl">
+            <tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th></th></tr>
+            <tr><td>nhanvien1</td><td>Lan Anh</td><td>staff</td><td style="color:#1d4ed8;font-weight:700;">Sửa</td></tr>
+            <tr><td>nhanvien2</td><td>Minh Quân</td><td>staff</td><td style="color:#1d4ed8;font-weight:700;">Sửa</td></tr>
+          </table>
+          <div class="note-bad">Admin không biết nhân viên nào đã có API Key.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ĐỀ XUẤT -->
+    <div class="col">
+      <div class="col-head next">
+        <span>ĐỀ XUẤT (mỗi nhân viên tự lưu 1 lần)</span>
+        <span class="tag">Mã hóa AES-GCM</span>
+      </div>
+      <div class="col-body">
+        <div class="sec-title">1. Trong popup "AI Tạo từ Link" (#aiModal)</div>
+        <div class="mock-box">
+          <div class="mock-head">
+            <span>Sinh bài viết chuẩn SEO</span>
+            <span style="font-size:11px;color:#475569;">Tab: Tự động 1-click</span>
+          </div>
+          <div class="teal-card">
+            <div class="teal-top">
+              <b>Gemini (gemini-2.5-flash)</b>
+              <span class="pill-ok">Key tài khoản: Sẵn sàng</span>
+            </div>
+            <div class="status-line">
+              <span>Google API Key: <code style="font-family:Consolas,monospace;color:#0f766e;font-weight:700;">AIza...4x9Q</code></span>
+              <span class="btn btn-out" style="padding:4px 8px;font-size:11px;">Quản lý key</span>
+            </div>
+            <div class="hint">Tự dùng key đã lưu trên tài khoản của bạn. Không trừ lượt server.</div>
+            <div class="btn btn-teal btn-block">Sinh bài chuẩn SEO + Chèn link + Gợi ý ảnh (1-click)</div>
+          </div>
+          <div class="note-ok">
+            Nếu chưa lưu key, dòng trạng thái hiện cảnh báo vàng kèm nút "Thêm Google API Key ngay" bấm là nhảy sang tab Tài khoản &amp; API Key.
+          </div>
+        </div>
+
+        <div class="sec-title">2. Tab "Tài khoản &amp; API Key" (đổi tên từ Đổi mật khẩu)</div>
+        <div class="mock-box">
+          <div class="tabs">
+            <div class="tab">Viết bài mới</div>
+            <div class="tab">Sản phẩm</div>
+            <div class="tab">Quản lý nhân viên</div>
+            <div class="tab active">Tài khoản &amp; API Key</div>
+          </div>
+          <div style="font-size:12.5px;font-weight:800;color:#1c3d5a;margin-bottom:4px;">Google Gemini API Key cá nhân</div>
+          <div style="font-size:11.5px;color:#475569;margin-bottom:7px;">
+            Trạng thái: <span class="pill-ok">Đã lưu: AIza...4x9Q</span> &nbsp; (Lấy key miễn phí tại Google AI Studio)
+          </div>
+          <div class="row">
+            <div class="inp mono" style="color:#64748b;">Dán key AIza... mới để lưu / thay thế</div>
+            <div class="btn btn-out">Hiện</div>
+          </div>
+          <div class="row" style="margin-top:8px;">
+            <div class="btn btn-teal">Lưu API Key</div>
+            <div class="btn btn-danger">Xóa key đã lưu</div>
+          </div>
+          <div class="note-ok">
+            Chỉ lưu mã hóa (AES-GCM) trên server theo đúng tài khoản đang đăng nhập. Không bao giờ trả key gốc về trình duyệt.
+          </div>
+          <div class="divider"></div>
+          <div style="font-size:12px;font-weight:700;color:#334155;">Đổi mật khẩu</div>
+          <div class="hint" style="margin-top:2px;">(Giữ nguyên form Đổi mật khẩu hiện tại ngay phía dưới.)</div>
+        </div>
+
+        <div class="sec-title">3. Tab "Quản lý nhân viên" (chỉ Admin xem)</div>
+        <div class="mock-box">
+          <table class="tbl">
+            <tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Google Key</th><th></th></tr>
+            <tr><td>nhanvien1</td><td>Lan Anh</td><td>staff</td><td><span class="pill-ok">Đã gắn</span></td><td style="color:#1d4ed8;font-weight:700;">Sửa</td></tr>
+            <tr><td>nhanvien2</td><td>Minh Quân</td><td>staff</td><td><span class="pill-warn">Chưa gắn</span></td><td style="color:#1d4ed8;font-weight:700;">Sửa</td></tr>
+          </table>
+          <div class="note-ok">Admin chỉ thấy trạng thái Đã gắn / Chưa gắn, không xem được key gốc của nhân viên.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

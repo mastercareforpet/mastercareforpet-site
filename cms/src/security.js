@@ -87,6 +87,51 @@ export async function verifyPassword(password, storedHash) {
   return { valid: false, needsUpgrade: false };
 }
 
+async function deriveAesGcmKey(secret) {
+  const s = String(secret || "").trim();
+  if (!s) {
+    throw new Error("Server chưa cấu hình khóa mã hóa USER_KEY_SECRET.");
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+export async function encryptSecretValue(plaintext, secret) {
+  const value = String(plaintext || "");
+  if (!value) throw new Error("Giá trị cần mã hóa đang trống.");
+  const key = await deriveAesGcmKey(secret);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(value)
+  );
+  return `v1$${bytesToHex(iv)}$${bytesToHex(new Uint8Array(cipher))}`;
+}
+
+export async function decryptSecretValue(encoded, secret) {
+  const raw = String(encoded || "");
+  const parts = raw.split("$");
+  if (parts.length !== 3 || parts[0] !== "v1") {
+    throw new Error("Định dạng khóa mã hóa không hợp lệ.");
+  }
+  const iv = hexToBytes(parts[1]);
+  const cipher = hexToBytes(parts[2]);
+  if (!iv || iv.byteLength !== 12 || !cipher || cipher.byteLength < 16) {
+    throw new Error("Dữ liệu khóa mã hóa bị hỏng.");
+  }
+  const key = await deriveAesGcmKey(secret);
+  const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipher);
+  return new TextDecoder("utf-8").decode(plainBuf);
+}
+
+export function maskApiKey(rawKey) {
+  const k = String(rawKey || "").trim();
+  if (!k) return "";
+  if (k.length <= 10) return `${k.slice(0, 2)}***${k.slice(-2)}`;
+  return `${k.slice(0, 4)}...${k.slice(-4)}`;
+}
+
 export function getClientIp(req) {
   const cfIp = req.headers.get("CF-Connecting-IP");
   if (cfIp) return cfIp.trim().slice(0, 64);

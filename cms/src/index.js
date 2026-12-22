@@ -2,7 +2,7 @@
 // Routes:
 //   GET  /quan-tri                -> trang dang nhap / dashboard
 //   POST /api/login, /api/logout, /api/change-password, GET /api/me
-//   GET/POST /api/users, POST /api/users/:id/toggle (admin)
+//   GET/POST /api/users, PUT /api/users/:id, POST /api/users/:id/toggle (admin)
 //   GET/POST /api/posts, GET/PUT/DELETE /api/posts/:id
 //   POST /api/upload              (auth) -> R2 (neu co binding MEDIA) hoac D1 media fallback
 //   GET  /media/*                 -> phuc vu anh da upload
@@ -20,11 +20,44 @@ const LEGACY_POST_SLUG_SET = new Set(POST_SLUGS);
 function postPublicPath(slug) {
   return LEGACY_POST_SLUG_SET.has(slug) ? `/posts/${slug}.html` : `/bai-viet/${slug}`;
 }
-import { analyzePostSeo, getClientSeoScript, slugifyVi } from "./seo-analyzer.js";
+import { analyzePostSeo, getClientSeoScript, slugifyVi, stripHtmlToText } from "./seo-analyzer.js";
+
+function normalizeSafeCoverUrl(raw) {
+  const trimmed = String(raw || "").trim().slice(0, 300);
+  if (!trimmed) return null;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed) && !/^https?:\/\//i.test(trimmed)) {
+    return null;
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) || trimmed.startsWith("/") ? trimmed : "/" + trimmed;
+  return sanitizeUrl(candidate) || null;
+}
+
+function buildCleanContentPreview(rawHtml, maxChars = 420) {
+  const truncatedSafe = String(rawHtml || "").slice(0, 1500).replace(/<[^>]*$/, "");
+  return stripHtmlToText(truncatedSafe).slice(0, maxChars);
+}
 import { PRODUCT_CATEGORIES, escapeHtml, sanitizeHtml, sanitizeUrl, formatVnd, productPage } from "./product-page.js";
+import {
+  AI_DAILY_GEN_LIMIT,
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_MODEL_OPTIONS,
+  isValidGeminiModelId,
+  fetchAndExtractUrl,
+  matchInternalLinksFromDb,
+  buildAiPrompt,
+  parseAndSanitizeAiJson,
+  generatePostWithGemini,
+  testGeminiKeyAndModel,
+  searchPexelsImages,
+  isAllowedPexelsImageUrl,
+  fetchWithSsrfGuard,
+} from "./ai-writer.js";
 import {
   hashPassword,
   verifyPassword,
+  encryptSecretValue,
+  decryptSecretValue,
+  maskApiKey,
   getClientIp,
   isSameOriginRequest,
   isJsonContentType,
@@ -91,6 +124,15 @@ function base64ToBytes(b64) {
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
+}
+
+function bytesToBase64(bytes) {
+  let bin = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.byteLength; i += chunkSize) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(bin);
 }
 
 const LOGIN_PAGE = `<!DOCTYPE html>
@@ -163,10 +205,11 @@ document.getElementById('f').addEventListener('submit', async (e) => {
 function dashboardPage(user) {
   const isAdmin = user.role === "admin";
   const productsTabIndex = 2;
-  const statsTabIndex = 3;
-  const leadsTabIndex = 4;
-  const usersTabIndex = isAdmin ? 5 : -1;
-  const pwTabIndex = isAdmin ? 6 : 5;
+  const catsTabIndex = 3;
+  const statsTabIndex = 4;
+  const leadsTabIndex = 5;
+  const usersTabIndex = isAdmin ? 6 : -1;
+  const pwTabIndex = isAdmin ? 7 : 6;
   const clientSeoFnCode = getClientSeoScript().replace(/<\/script>/gi, "<\\/script>");
   return `<!DOCTYPE html>
 <html lang="vi"><head><meta charset="UTF-8"><title>Quản trị - MasterCare For Pet</title>
@@ -199,12 +242,80 @@ input:focus,select:focus,textarea:focus{border-color:#1c3d5a;box-shadow:0 0 0 3p
 .permalink-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;padding:6px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;color:#475569;}
 .permalink-row code{color:#1d4ed8;font-family:Consolas,monospace;font-size:12px;}
 .permalink-row input{width:220px;max-width:100%;padding:4px 8px;font-size:12px;}
-.toolbar{display:flex;gap:4px;border:1px solid #cbd5e1;border-bottom:none;border-radius:8px 8px 0 0;padding:7px;background:#f8fafc;flex-wrap:wrap;align-items:center;margin-top:10px;}
-.toolbar button{height:28px;padding:0 10px;background:#fff;border:1px solid #e2e8f0;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;color:#1e293b;}
+.toolbar{display:flex;gap:4px;border:1px solid #cbd5e1;border-bottom:none;border-radius:8px 8px 0 0;padding:6px;background:#f8fafc;flex-wrap:wrap;align-items:center;margin-top:10px;position:sticky;top:0;z-index:20;box-shadow:0 2px 6px rgba(15,23,42,.05);}
+.tb-grp{display:inline-flex;gap:2px;padding-right:5px;margin-right:2px;border-right:1px solid #cbd5e1;align-items:center;flex-wrap:wrap;}
+.tb-grp:last-child{border-right:none;padding-right:0;margin-right:0;}
+.toolbar button{height:26px;min-width:26px;padding:0 6px;background:#fff;border:1px solid #e2e8f0;border-radius:5px;font-size:11.5px;font-weight:700;cursor:pointer;color:#1e293b;}
 .toolbar button:hover{background:#f1f5f9;}
-.editor{border:1px solid #cbd5e1;border-radius:0 0 8px 8px;min-height:260px;padding:14px;font-size:14px;line-height:1.6;overflow-y:auto;background:#fff;outline:none;}
+.toolbar button.active{background:#dbeafe;border-color:#60a5fa;color:#1e40af;}
+.editor{border:1px solid #cbd5e1;border-radius:0 0 8px 8px;min-height:360px;max-height:520px;resize:vertical;padding:14px;font-size:14px;line-height:1.6;overflow-y:auto;background:#fff;outline:none;}
+.editor.expanded{max-height:none;min-height:620px;}
 .editor:empty::before{content:attr(data-placeholder);color:#94a3b8;pointer-events:none;display:block;}
-.editor img{max-width:360px;display:block;margin:8px 0;border-radius:8px;}
+.editor img{max-width:100%;height:auto;display:block;margin:8px auto;border-radius:8px;cursor:pointer;transition:outline .12s;}
+.editor figure{margin:14px auto;padding:5px;border:1px dashed transparent;border-radius:9px;text-align:center;max-width:100%;cursor:pointer;}
+.editor figure:hover,.editor img:hover{outline:2px solid #99f6e4;}
+.editor figure.mc-fig-selected,.editor img.mc-fig-selected{outline:2.5px solid #0f766e;background:#f0fdfa;}
+.editor figure.mc-fig-sm{max-width:50%;}
+.editor figure.mc-fig-md{max-width:75%;}
+.editor figure.mc-fig-full{max-width:100%;}
+.editor figure.mc-align-left{margin-left:0;margin-right:auto;text-align:left;}
+.editor figure.mc-align-center{margin-left:auto;margin-right:auto;text-align:center;}
+.editor figure.mc-align-right{margin-left:auto;margin-right:0;text-align:right;}
+.editor figure img{margin:0 auto;}
+.editor figure.mc-align-left img{margin-left:0;}
+.editor figure.mc-align-right img{margin-right:0;}
+.editor figcaption{font-size:12.5px;font-style:italic;color:#64748b;margin-top:5px;}
+.editor blockquote{margin:12px 0;padding:10px 14px;border-left:4px solid #1c3d5a;background:#f8fafc;border-radius:0 8px 8px 0;}
+.editor table{width:100%;border-collapse:collapse;margin:12px 0;}
+.editor th,.editor td{border:1px solid #cbd5e1;padding:6px 8px;font-size:13px;}
+.editor th{background:#f1f5f9;}
+.editor mark.mc-kw-hl{background:#fef08a;color:#713f12;padding:0 2px;border-radius:3px;}
+.html-src-area{display:none;width:100%;min-height:360px;max-height:520px;border:1px solid #cbd5e1;border-radius:0 0 8px 8px;padding:12px;font-family:Consolas,monospace;font-size:12.5px;line-height:1.5;background:#0f172a;color:#e2e8f0;resize:vertical;}
+/* Inline Image & Link Inspectors */
+.ins-panel{display:none;margin-top:10px;border:1px solid #99f6e4;background:#f0fdfa;border-radius:10px;padding:11px 12px;box-shadow:0 6px 18px rgba(15,23,42,.08);font-size:12px;}
+.ins-panel.open{display:block;}
+.ins-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-weight:700;color:#0f766e;}
+.ins-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media(max-width:640px){.ins-grid{grid-template-columns:1fr;}}
+.ins-panel label{margin:0 0 3px;font-size:11.5px;}
+.ins-panel input[type="text"],.ins-panel input[type="url"]{padding:6px 8px;font-size:12px;border-radius:6px;}
+.seg-grp{display:inline-flex;border:1px solid #cbd5e1;border-radius:6px;overflow:hidden;background:#fff;}
+.seg-grp button{border:none;border-right:1px solid #cbd5e1;background:#f8fafc;color:#334155;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer;}
+.seg-grp button:last-child{border-right:none;}
+.seg-grp button.active{background:#1c3d5a;color:#fff;}
+.ins-foot{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-top:9px;padding-top:8px;border-top:1px solid #99f6e4;}
+/* Inline Sidebar Media Library */
+.mp-drop{border:1.5px dashed #0f766e;background:#f0fdfa;color:#115e59;border-radius:8px;padding:8px;text-align:center;font-size:11.5px;font-weight:700;cursor:pointer;margin-bottom:8px;transition:background .12s;}
+.mp-drop.dragover{background:#ccfbf1;border-style:solid;}
+.mp-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:7px;}
+.mp-tab{border:1px solid #cbd5e1;background:#f8fafc;color:#334155;border-radius:6px;padding:5px 3px;font-size:11px;font-weight:700;cursor:pointer;text-align:center;}
+.mp-tab.active{background:#1c3d5a;border-color:#1c3d5a;color:#fff;}
+.mp-ext{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 7px;}
+.mp-ext a{text-decoration:none;color:#1c3d5a;border:1px solid #cbd5e1;background:#fff;padding:2px 6px;border-radius:4px;font-size:10.5px;font-weight:700;}
+.mp-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;max-height:290px;overflow-y:auto;}
+.mp-card{border:1px solid #e2e8f0;border-radius:7px;overflow:hidden;background:#fff;}
+.mp-card img{width:100%;aspect-ratio:16/11;object-fit:cover;display:block;background:#e2e8f0;}
+.mp-cap{font-size:10px;color:#334155;padding:3px 5px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mp-acts{display:flex;gap:3px;padding:0 4px 4px;}
+.mp-acts button{flex:1;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;border-radius:4px;padding:3px 2px;font-size:10px;font-weight:700;cursor:pointer;}
+.mp-acts button.is-cover{background:#1c3d5a;border-color:#1c3d5a;color:#fff;}
+.mp-acts button.is-ins{background:#0f766e;border-color:#0f766e;color:#fff;}
+/* Custom Toast & Confirm/Input Modals (replace native browser alert/confirm/prompt) */
+.mc-toast-stack{position:fixed;top:16px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:8px;max-width:360px;width:calc(100% - 32px);pointer-events:none;}
+.mc-toast{pointer-events:auto;background:#fff;border:1px solid #cbd5e1;border-left:4px solid #1c3d5a;border-radius:10px;padding:10px 12px;box-shadow:0 10px 28px rgba(15,23,42,.18);display:flex;align-items:flex-start;justify-content:space-between;gap:10px;font-size:12.5px;line-height:1.45;color:#0f172a;font-weight:600;animation:mcSlideIn .16s ease-out;}
+.mc-toast.success{border-left-color:#16a34a;background:#f0fdf4;color:#166534;}
+.mc-toast.error{border-left-color:#dc2626;background:#fef2f2;color:#991b1b;}
+.mc-toast.warn{border-left-color:#d97706;background:#fffbeb;color:#92400e;}
+.mc-toast.info{border-left-color:#0284c7;background:#f0f9ff;color:#0c4a6e;}
+.mc-toast-x{border:none;background:none;color:inherit;font-size:15px;font-weight:800;cursor:pointer;padding:0 2px;line-height:1;opacity:.7;}
+.mc-toast-x:hover{opacity:1;}
+@keyframes mcSlideIn{from{opacity:0;transform:translateX(16px);}to{opacity:1;transform:translateX(0);}}
+.mc-dlg-card{background:#fff;border-radius:12px;width:100%;max-width:420px;padding:18px;box-shadow:0 20px 45px rgba(15,23,42,.28);}
+.mc-dlg-title{font-size:15px;font-weight:800;color:#1c3d5a;margin:0 0 8px;}
+.mc-dlg-msg{font-size:13px;color:#334155;line-height:1.5;margin:0 0 14px;}
+.mc-dlg-acts{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px;}
+.btn-danger{background:#dc2626;color:#fff;}
+.btn-danger:hover{background:#b91c1c;}
 .editor-stats{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:7px;font-size:12px;color:#64748b;}
 .actions-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
 .btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 16px;border-radius:8px;border:none;font-size:13px;font-weight:700;cursor:pointer;}
@@ -264,10 +375,53 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
 .link-pick-list{overflow-y:auto;margin-top:10px;border:1px solid #e2e8f0;border-radius:8px;max-height:280px;}
 .link-pick-item{padding:8px 10px;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:12.5px;display:flex;justify-content:space-between;gap:8px;}
 .link-pick-item:hover{background:#eff6ff;}
+/* AI Post Assistant Modal */
+.btn-ai-trigger{background:#0f766e;color:#fff;border:none;border-radius:7px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;}
+.btn-ai-trigger:hover{background:#115e59;}
+.ai-modal-card{background:#fff;border-radius:14px;width:100%;max-width:1080px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 22px 50px rgba(15,23,42,.3);}
+.ai-modal-head{background:#1c3d5a;color:#fff;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.ai-pill{font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:#fef3c7;color:#92400e;}
+.ai-pill.ok{background:#dcfce7;color:#166534;}
+.ai-modal-body{display:grid;grid-template-columns:1fr 1.08fr;gap:14px;padding:14px 16px;background:#f8fafc;overflow-y:auto;flex:1;}
+@media(max-width:900px){.ai-modal-body{grid-template-columns:1fr;}}
+.ai-box{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:13px;margin-bottom:12px;}
+.ai-box:last-child{margin-bottom:0;}
+.ai-step-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:7px;margin-bottom:9px;border-bottom:1px solid #e2e8f0;font-size:13px;font-weight:700;color:#1c3d5a;}
+.ai-step-tag{font-size:11px;font-weight:700;color:#0f766e;background:#ccfbf1;padding:2px 8px;border-radius:999px;}
+.ai-mini-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+.ai-mini-tab{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;cursor:pointer;}
+.ai-mini-tab.active{background:#1c3d5a;border-color:#1c3d5a;color:#fff;}
+.ai-row{display:flex;gap:8px;align-items:center;}
+.ai-grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.ai-chk{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:#1e293b;margin-top:8px;cursor:pointer;}
+.ai-chk input{width:auto;margin:0;}
+.ai-link-list{margin-top:8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;max-height:170px;overflow-y:auto;}
+.ai-link-item{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-bottom:1px solid #e2e8f0;font-size:12px;}
+.ai-link-item:last-child{border-bottom:none;}
+.ai-link-item input{width:auto;margin-top:3px;}
+.ai-lt{display:inline-block;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-right:4px;}
+.ai-lt-prod{background:#dbeafe;color:#1e40af;}
+.ai-lt-post{background:#fef3c7;color:#92400e;}
+.ai-link-url{display:block;color:#475569;font-family:Consolas,monospace;font-size:11px;margin-top:2px;word-break:break-all;}
+.ai-prompt-box{font-family:Consolas,monospace;font-size:11.2px;background:#f8fafc;min-height:110px;line-height:1.4;}
+.ai-img-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;}
+@media(max-width:600px){.ai-img-grid{grid-template-columns:repeat(2,1fr);}}
+.ai-img-card{border:2px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#fff;}
+.ai-img-card.picked{border-color:#0f766e;}
+.ai-img-card img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:#e2e8f0;}
+.ai-img-foot{padding:5px 6px;display:flex;flex-direction:column;gap:4px;}
+.ai-img-cap{font-size:10.5px;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ai-img-acts{display:flex;gap:4px;}
+.ai-img-acts button{flex:1;font-size:10px;font-weight:700;padding:3px 4px;border-radius:4px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;cursor:pointer;}
+.ai-img-acts button.active{background:#0f766e;border-color:#0f766e;color:#fff;}
+.ai-modal-foot{background:#fff;border-top:1px solid #e2e8f0;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}
+.ai-extract-box{margin-top:8px;padding:7px 10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:7px;font-size:12px;color:#166534;display:none;}
+.ai-extract-box.err{background:#fef2f2;border-color:#fecaca;color:#b91c1c;}
+.ai-preview-card{margin-top:8px;padding:9px 11px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;font-size:12px;color:#134e4a;display:none;}
 </style></head>
 <body>
 <header>
-  <div class="hdr-left"><b>MasterCare For Pet &mdash; Quản trị (${escapeHtml(user.display_name)} &middot; ${escapeHtml(user.role)})</b></div>
+  <div class="hdr-left"><b>MasterCare For Pet &mdash; Quản trị (<span id="hdrDisplayName">${escapeHtml(user.display_name)}</span> &middot; ${escapeHtml(user.role)})</b></div>
   <div class="hdr-actions">
     <a class="hdr-link" href="/" target="_blank">Xem trang web &nearr;</a>
     <button onclick="logout()">Đăng xuất</button>
@@ -278,44 +432,148 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
     <button class="tab-btn active" onclick="showTab(0)">Viết bài mới</button>
     <button class="tab-btn" onclick="showTab(1)">Bài viết &amp; Nháp</button>
     <button class="tab-btn" onclick="showTab(${productsTabIndex})">Sản phẩm</button>
+    <button class="tab-btn" onclick="showTab(${catsTabIndex})">Chuyên mục</button>
     <button class="tab-btn" onclick="showTab(${statsTabIndex})">Thống kê Zalo / Shopee</button>
     <button class="tab-btn" onclick="showTab(${leadsTabIndex})">Khách đăng ký</button>
     ${isAdmin ? `<button class="tab-btn" onclick="showTab(${usersTabIndex})">Quản lý nhân viên</button>` : ""}
-    <button class="tab-btn" onclick="showTab(${pwTabIndex})">Đổi mật khẩu</button>
+    <button class="tab-btn" onclick="showTab(${pwTabIndex})">Tài khoản &amp; API Key</button>
   </div>
 
   <div class="panel active" id="p0">
     <div id="editBanner" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;padding:9px 12px;border-radius:8px;font-size:12.5px;margin-bottom:12px;color:#1e40af;font-weight:600;"></div>
+    <div id="draftRestoreBanner" style="display:none;background:#fffbeb;border:1px solid #fde68a;padding:9px 12px;border-radius:8px;font-size:12.5px;margin-bottom:12px;color:#92400e;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"></div>
     <div id="postNotice" style="display:none;background:#f0fdf4;border:1px solid #bbf7d0;padding:10px 14px;border-radius:8px;font-size:13px;margin-bottom:12px;color:#166534;font-weight:600;"></div>
     <div class="wp-grid">
       <div>
         <div class="wp-card">
           <div class="wp-card-head">
             <span>1. Nội dung bài viết</span>
-            <span style="font-size:12px;font-weight:600;color:#64748b;">Chuẩn trình soạn thảo WordPress</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="localDraftStatus" style="font-size:11px;font-weight:600;color:#64748b;"></span>
+              <button type="button" class="btn-ai-trigger" onclick="openAiModal()">AI Tạo từ Link</button>
+            </div>
           </div>
           <label for="title">Tiêu đề bài viết (H1)</label>
-          <input id="title" placeholder="Nhập tiêu đề bài viết (nên chứa từ khóa chính)...">
+          <input id="title" maxlength="200" placeholder="Nhập tiêu đề bài viết (nên chứa từ khóa chính)...">
           <div class="permalink-row">
             <span>Đường dẫn tĩnh:</span>
             <code id="permalinkPrefix">/bai-viet/</code>
-            <input id="slug" placeholder="duong-dan-bai-viet">
+            <input id="slug" maxlength="160" placeholder="duong-dan-bai-viet">
+            <button type="button" id="unlockSlugBtn" class="btn btn-outline" style="display:none;padding:3px 9px;font-size:11.5px;" onclick="unlockLegacySlug()">Mở khóa slug</button>
           </div>
+          <div id="legacySlugNote" style="display:none;font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:6px 10px;margin-top:6px;">Bài viết cũ đang dùng URL <code>/posts/*.html</code> — khóa slug để bảo vệ SEO (không gây lỗi 404).</div>
           <label>Nội dung bài viết</label>
           <div class="toolbar">
-            <button type="button" onmousedown="event.preventDefault()" onclick="fmt('bold')"><b>B</b></button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="fmt('italic')"><i>I</i></button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="fmt('formatBlock','H2')">H2</button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="fmt('formatBlock','H3')">H3</button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="fmt('insertUnorderedList')">&bull; Danh sách</button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="fmt('insertOrderedList')">1. Danh sách</button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="triggerUpload()">Tải ảnh lên</button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="insertImgUrl()">Ảnh (URL)</button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="openInternalLinkModal()">Chèn link SP / nội bộ</button>
-            <button type="button" onmousedown="event.preventDefault()" onclick="insertLink()">Chèn link ngoài</button>
+            <div class="tb-grp">
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('undo')" title="Hoàn tác (Ctrl+Z)">&#8630;</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('redo')" title="Làm lại (Ctrl+Y)">&#8631;</button>
+            </div>
+            <div class="tb-grp">
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('bold')" title="In đậm"><b>B</b></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('italic')" title="In nghiêng"><i>I</i></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('underline')" title="Gạch chân"><u>U</u></button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('strikeThrough')" title="Gạch ngang"><s>S</s></button>
+            </div>
+            <div class="tb-grp">
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('formatBlock','H2')">H2</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('formatBlock','H3')">H3</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('formatBlock','P')" title="Đoạn văn thường">P</button>
+            </div>
+            <div class="tb-grp">
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('insertUnorderedList')" title="Danh sách chấm">&bull; List</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('insertOrderedList')" title="Danh sách số">1. List</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="insertBlockquote()" title="Trích dẫn">&ldquo;&rdquo;</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('insertHorizontalRule')" title="Đường kẻ ngang">&mdash;</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="insertTableQuick()" title="Chèn bảng">Bảng</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="fmt('removeFormat')" title="Xóa định dạng">Tx</button>
+            </div>
+            <div class="tb-grp">
+              <button type="button" onmousedown="event.preventDefault()" onclick="triggerUpload()" title="Tải ảnh lên từ máy">↑ Ảnh</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="insertImgUrl()" title="Chèn ảnh từ URL">URL</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="openInternalLinkModal()" title="Chèn link SP / bài nội bộ">SP</button>
+              <button type="button" onmousedown="event.preventDefault()" onclick="insertLink()" title="Chèn link ngoài">Link</button>
+              <button type="button" id="kwHlBtn" onmousedown="event.preventDefault()" onclick="toggleKwHighlight()" title="Tô sáng từ khóa chính trong bài">Tô từ khóa</button>
+              <button type="button" id="htmlModeBtn" onmousedown="event.preventDefault()" onclick="toggleHtmlSource()" title="Xem / sửa mã HTML">&lt;/&gt;</button>
+              <button type="button" id="toggleExpandBtn" onmousedown="event.preventDefault()" onclick="toggleEditorExpand()" title="Phóng to / Thu gọn khung bài viết">Phóng to</button>
+            </div>
             <input type="file" id="imgFileInput" accept="image/*" style="display:none">
+            <input type="file" id="replaceImgInput" accept="image/*" style="display:none">
           </div>
-          <div class="editor" id="editor" contenteditable="true" data-placeholder="Nhập nội dung bài viết tại đây..."></div>
+          <div class="editor" id="editor" contenteditable="true" data-placeholder="Nhập nội dung bài viết tại đây (bấm trực tiếp vào ảnh hoặc link trong bài để sửa)..."></div>
+          <textarea class="html-src-area" id="htmlSrcArea" spellcheck="false" placeholder="Mã HTML nội dung bài viết..."></textarea>
+
+          <!-- Image Inspector (bên ngoài khung cuộn để không bao giờ bị cắt) -->
+          <div class="ins-panel" id="imgInspector">
+            <div class="ins-head">
+              <span>Chỉnh sửa ảnh trong bài</span>
+              <button type="button" class="btn btn-outline" style="padding:2px 8px;font-size:11px;" onclick="closeImgInspector()">Đóng</button>
+            </div>
+            <div class="ins-grid">
+              <div>
+                <label for="insImgAlt">Tên / Alt text ảnh (SEO — nên chứa từ khóa)</label>
+                <input type="text" id="insImgAlt" maxlength="240" placeholder="VD: cát vệ sinh cho mèo ít bụi">
+              </div>
+              <div>
+                <label for="insImgCaption">Chú thích phía dưới ảnh (Caption)</label>
+                <input type="text" id="insImgCaption" maxlength="300" placeholder="Nội dung hiển thị dưới ảnh...">
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:8px;">
+              <div>
+                <label>Kích thước hiển thị</label>
+                <div class="seg-grp" id="insImgSizeGrp">
+                  <button type="button" data-size="sm" onclick="setInsImgSize('sm')">50%</button>
+                  <button type="button" data-size="md" onclick="setInsImgSize('md')">75%</button>
+                  <button type="button" data-size="full" onclick="setInsImgSize('full')">100%</button>
+                </div>
+              </div>
+              <div>
+                <label>Căn lề</label>
+                <div class="seg-grp" id="insImgAlignGrp">
+                  <button type="button" data-align="left" onclick="setInsImgAlign('left')">Trái</button>
+                  <button type="button" data-align="center" onclick="setInsImgAlign('center')">Giữa</button>
+                  <button type="button" data-align="right" onclick="setInsImgAlign('right')">Phải</button>
+                </div>
+              </div>
+            </div>
+            <div class="ins-foot">
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="applyImgInspector()">Áp dụng</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;" onclick="setInspectedImgAsCover()">Đặt làm ảnh bìa</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;" onclick="triggerReplaceInspectedImg()">Đổi ảnh</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 8px;font-size:11px;" onclick="moveInspectedImg(-1)" title="Đưa lên trên">&uarr;</button>
+                <button type="button" class="btn btn-outline" style="padding:5px 8px;font-size:11px;" onclick="moveInspectedImg(1)" title="Đưa xuống dưới">&darr;</button>
+              </div>
+              <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;color:#b91c1c;border-color:#fecaca;" onclick="deleteInspectedImg()">Xóa ảnh</button>
+            </div>
+          </div>
+
+          <!-- Link Inspector -->
+          <div class="ins-panel" id="linkInspector" style="background:#eff6ff;border-color:#bfdbfe;">
+            <div class="ins-head" style="color:#1e40af;">
+              <span>Chỉnh sửa liên kết (Link)</span>
+              <button type="button" class="btn btn-outline" style="padding:2px 8px;font-size:11px;" onclick="closeLinkInspector()">Đóng</button>
+            </div>
+            <div class="ins-grid">
+              <div>
+                <label for="insLinkText">Chữ hiển thị</label>
+                <input type="text" id="insLinkText" maxlength="200">
+              </div>
+              <div>
+                <label for="insLinkUrl">Đường dẫn (URL)</label>
+                <input type="text" id="insLinkUrl" maxlength="400" placeholder="https://... hoặc /san-pham/...">
+              </div>
+            </div>
+            <div class="ins-foot" style="border-top-color:#bfdbfe;">
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:11px;" onclick="applyLinkInspector()">Cập nhật link</button>
+                <label style="display:inline-flex;align-items:center;gap:4px;margin:0;cursor:pointer;"><input type="checkbox" id="insLinkBlank" style="width:auto;margin:0;"> Mở tab mới</label>
+                <a id="insLinkOpen" href="#" target="_blank" rel="noopener" style="font-size:11px;color:#1d4ed8;font-weight:700;">Mở thử &nearr;</a>
+              </div>
+              <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;color:#b91c1c;border-color:#fecaca;" onclick="unlinkInspectedLink()">Gỡ link</button>
+            </div>
+          </div>
+
           <div class="editor-stats" id="editorStats">Số từ: 0 · H2/H3: 0 · Link nội bộ: 0 · Ảnh: 0</div>
         </div>
 
@@ -336,7 +594,7 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
 
           <div id="seoTab0">
             <label for="focusKeyword">Từ khóa chính (Focus Keyphrase)</label>
-            <input id="focusKeyword" placeholder="Ví dụ: bệnh parvo ở chó, sữa tắm cho chó poodle...">
+            <input id="focusKeyword" maxlength="120" placeholder="Ví dụ: bệnh parvo ở chó, sữa tắm cho chó poodle...">
 
             <div class="serp-box">
               <div class="serp-switch">
@@ -345,17 +603,17 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
                 <button type="button" onclick="setSerpMode('mobile', this)">Điện thoại</button>
               </div>
               <div class="serp-preview" id="serpPreview">
-                <div class="serp-url" id="serpUrl">https://main.mastercareforpet.com/bai-viet/bai-viet</div>
+                <div class="serp-url" id="serpUrl">https://mastercareforpet.com/bai-viet/bai-viet</div>
                 <div class="serp-title" id="serpTitle">Tiêu đề bài viết - MasterCare For Pet</div>
                 <div class="serp-desc" id="serpDesc">Nhập Meta Description để xem mô tả hiển thị trên kết quả tìm kiếm Google...</div>
               </div>
 
               <label for="seoTitle">Tiêu đề SEO (Title tag) &mdash; <span id="seoTitleCount">0/60 ký tự</span></label>
-              <input id="seoTitle" placeholder="Để trống sẽ tự dùng Tiêu đề H1 ở trên">
+              <input id="seoTitle" maxlength="120" placeholder="Để trống sẽ tự dùng Tiêu đề H1 ở trên">
               <div class="meter-track"><div class="meter-fill" id="seoTitleMeter" style="width:0%;background:#dc2626;"></div></div>
 
               <label for="metaDesc">Thẻ mô tả (Meta Description) &mdash; <span id="metaDescCount">0/160 ký tự</span></label>
-              <textarea id="metaDesc" rows="2" placeholder="Viết 120–160 ký tự hấp dẫn, có chứa từ khóa chính..."></textarea>
+              <textarea id="metaDesc" rows="2" maxlength="300" placeholder="Viết 120–160 ký tự hấp dẫn, có chứa từ khóa chính..."></textarea>
               <div class="meter-track"><div class="meter-fill" id="metaDescMeter" style="width:0%;background:#dc2626;"></div></div>
             </div>
 
@@ -383,13 +641,16 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
             <button class="btn btn-primary btn-block" id="submitPostBtn" onclick="submitPost('published')">Đăng bài ngay</button>
             <button class="btn btn-secondary btn-block" id="saveDraftBtn" onclick="submitPost('draft')">Lưu nháp</button>
             <button class="btn btn-outline btn-block" type="button" onclick="previewPost()">Xem trước</button>
-            <button class="btn btn-secondary btn-block" id="cancelEditBtn" style="display:none;" onclick="cancelEdit()">Hủy sửa</button>
+            <button class="btn btn-secondary btn-block" id="cancelEditBtn" style="display:none;" onclick="handleCancelEditClick()">Hủy sửa</button>
           </div>
           <div class="msg" id="postMsg"></div>
         </div>
 
         <div class="wp-card">
-          <div class="wp-card-head"><span>Chuyên mục</span></div>
+          <div class="wp-card-head">
+            <span>Chuyên mục</span>
+            <button type="button" class="btn btn-outline" style="padding:3px 9px;font-size:11.5px;" onclick="openQuickCatModal('post')">+ Tạo mới</button>
+          </div>
           <select id="category">
             <option value="Tin tức">Tin tức</option>
             <option value="Kiến thức về thú cưng">Kiến thức về thú cưng</option>
@@ -398,15 +659,50 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
         </div>
 
         <div class="wp-card">
-          <div class="wp-card-head"><span>Ảnh đại diện (Featured Image)</span></div>
+          <div class="wp-card-head">
+            <span>Ảnh đại diện (Featured Image)</span>
+            <button type="button" class="btn btn-outline" style="padding:2px 8px;font-size:11px;color:#b91c1c;border-color:#fecaca;" onclick="clearCoverImg()">Gỡ</button>
+          </div>
           <div class="cover-box">
-            <img id="coverPreviewImg" alt="">
+            <img id="coverPreviewImg" alt="" onerror="onCoverPreviewError()">
             <div class="cover-empty" id="coverEmpty">Chưa có ảnh bìa (16:9)</div>
             <button type="button" class="btn btn-outline btn-block" style="margin-bottom:8px;" onclick="document.getElementById('coverFileInput').click()">Tải ảnh bìa (tự nén WebP)</button>
             <input type="file" id="coverFileInput" accept="image/*" style="display:none">
-            <input id="coverUrl" placeholder="Hoặc dán URL ảnh bìa...">
+            <input id="coverUrl" maxlength="300" placeholder="Hoặc dán URL ảnh bìa...">
             <label for="coverAlt" style="text-align:left;margin-top:8px;">Alt text ảnh bìa (chứa từ khóa)</label>
-            <input id="coverAlt" placeholder="Mô tả ảnh đại diện bài viết...">
+            <input id="coverAlt" maxlength="180" placeholder="Mô tả ảnh đại diện bài viết...">
+          </div>
+        </div>
+
+        <div class="wp-card" id="mediaPanelCard">
+          <div class="wp-card-head">
+            <span>Kho ảnh nhanh (Chèn trực tiếp)</span>
+          </div>
+          <div class="mp-drop" id="mpDropZone" onclick="document.getElementById('mpFileInput').click()">
+            Kéo thả ảnh vào đây / bấm để tải lên (WebP)
+          </div>
+          <input type="file" id="mpFileInput" accept="image/*" multiple style="display:none">
+          <div class="mp-tabs">
+            <button type="button" class="mp-tab active" id="mpTabFree" onclick="switchMediaTab('free')">Miễn phí</button>
+            <button type="button" class="mp-tab" id="mpTabUploaded" onclick="switchMediaTab('uploaded')">Đã tải</button>
+            <button type="button" class="mp-tab" id="mpTabProd" onclick="switchMediaTab('prod')">SP Shop</button>
+          </div>
+          <div id="mpSearchWrap">
+            <div style="display:flex;gap:5px;">
+              <input id="mpQuery" placeholder="Từ khóa ảnh (vd: cat litter, poodle)..." oninput="syncMpExtLinks()">
+              <button type="button" class="btn btn-primary" style="padding:6px 10px;font-size:12px;" onclick="searchMediaPanel()">Tìm</button>
+            </div>
+            <div class="mp-ext">
+              <a id="mpExtGFree" href="https://www.google.com/search?tbm=isch&tbs=sur:cl&q=dog+cat+pet+care" target="_blank" rel="noopener">Google miễn phí</a>
+              <a id="mpExtGAll" href="https://www.google.com/search?tbm=isch&q=dog+cat+pet+care" target="_blank" rel="noopener">Google Ảnh</a>
+              <a id="mpExtPexels" href="https://www.pexels.com/search/dog%20cat/" target="_blank" rel="noopener">Pexels</a>
+              <a id="mpExtUnsplash" href="https://unsplash.com/s/photos/dog-cat" target="_blank" rel="noopener">Unsplash</a>
+            </div>
+          </div>
+          <div id="mpStatus" style="font-size:11px;color:#64748b;margin-bottom:6px;">Bấm <b>Tìm</b> để lấy ảnh miễn phí hoặc kéo thả ảnh từ máy / Google.</div>
+          <div class="mp-grid" id="mpGrid"></div>
+          <div style="font-size:10.5px;color:#64748b;margin-top:7px;">
+            <b>Bìa</b>: đặt Ảnh đại diện &middot; <b>+ Chèn</b>: chèn thẳng kèm Alt &amp; chú thích vào bài.
           </div>
         </div>
       </div>
@@ -434,6 +730,182 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
     </div>
   </div>
 
+  <div class="mc-toast-stack" id="mcToastStack" aria-live="polite"></div>
+
+  <div class="modal-backdrop" id="mcConfirmModal" style="z-index:1500;">
+    <div class="mc-dlg-card">
+      <h3 class="mc-dlg-title" id="mcConfirmTitle">Xác nhận thao tác</h3>
+      <p class="mc-dlg-msg" id="mcConfirmMsg"></p>
+      <div class="mc-dlg-acts">
+        <button type="button" class="btn btn-secondary" id="mcConfirmCancelBtn">Hủy</button>
+        <button type="button" class="btn btn-primary" id="mcConfirmOkBtn">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="imgUrlModal" style="z-index:1400;">
+    <div class="mc-dlg-card">
+      <h3 class="mc-dlg-title">Chèn ảnh từ URL</h3>
+      <label for="imgUrlInput">Đường dẫn ảnh (https://... hoặc /media/...)</label>
+      <input type="text" id="imgUrlInput" maxlength="400" placeholder="https://example.com/anh-minh-hoa.jpg">
+      <label for="imgUrlAltInput">Mô tả ngắn / Alt text (tùy chọn — sửa lại sau vẫn được)</label>
+      <input type="text" id="imgUrlAltInput" maxlength="240" placeholder="Để trống sẽ tự lấy theo từ khóa chính">
+      <div class="mc-dlg-acts">
+        <button type="button" class="btn btn-secondary" onclick="closeImgUrlModal()">Hủy</button>
+        <button type="button" class="btn btn-primary" onclick="submitImgUrlModal()">Chèn vào bài</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="aiModal">
+    <div class="ai-modal-card">
+      <div class="ai-modal-head">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <b style="font-size:14.5px;">AI Tạo bài viết chuẩn SEO từ Link tham khảo</b>
+          <span class="ai-pill" id="aiModePill">Prompt Cầu Nối (0 key)</span>
+          <span class="ai-pill" id="aiPexelsPill">Pexels: Đang kiểm tra...</span>
+        </div>
+        <button type="button" class="btn btn-secondary" style="padding:5px 11px;font-size:12px;" onclick="closeAiModal()">Đóng</button>
+      </div>
+      <div class="ai-modal-body">
+        <div>
+          <div class="ai-box">
+            <div class="ai-step-head"><span>Nguồn tham khảo &amp; Cấu hình bài viết</span><span class="ai-step-tag">Bước 1</span></div>
+            <div class="ai-mini-tabs">
+              <button type="button" class="ai-mini-tab active" id="aiSrcTabUrl" onclick="setAiSourceTab('url')">Đọc từ URL</button>
+              <button type="button" class="ai-mini-tab" id="aiSrcTabText" onclick="setAiSourceTab('text')">Dán nội dung thủ công</button>
+            </div>
+            <div id="aiSrcUrlBox">
+              <label for="aiSourceUrl" style="margin-top:4px;">Link bài viết tham khảo</label>
+              <div class="ai-row">
+                <input id="aiSourceUrl" placeholder="https://example.com/bai-viet-tham-khao...">
+                <button type="button" class="btn btn-primary" id="aiExtractBtn" onclick="aiExtractUrl()">Đọc nội dung</button>
+              </div>
+              <div class="ai-extract-box" id="aiExtractStatus"></div>
+            </div>
+            <div id="aiSrcTextBox" style="display:none;">
+              <label for="aiManualText" style="margin-top:4px;">Dán nội dung gốc cần viết lại (khi web nguồn chặn bot)</label>
+              <textarea id="aiManualText" rows="4" placeholder="Dán toàn bộ nội dung bài tham khảo vào đây..."></textarea>
+            </div>
+            <div class="ai-grid2">
+              <div>
+                <label for="aiCategory">Chuyên mục</label>
+                <select id="aiCategory"></select>
+              </div>
+              <div>
+                <label for="aiLength">Độ dài &amp; Giọng văn</label>
+                <select id="aiLength">
+                  <option value="standard">Chuẩn SEO (800–1.000 từ)</option>
+                  <option value="short">Ngắn gọn (550–700 từ)</option>
+                  <option value="deep">Chuyên sâu (1.200+ từ)</option>
+                </select>
+              </div>
+            </div>
+            <label for="aiKeyword">Từ khóa chính (2–5 từ; để trống AI tự chọn chuẩn SEO)</label>
+            <input id="aiKeyword" maxlength="120" placeholder="VD: tắm cho chó poodle" oninput="checkAiKeywordLen()">
+            <div id="aiKwWarn" style="display:none;font-size:11.5px;color:#b45309;margin-top:4px;"></div>
+            <label class="ai-chk"><input type="checkbox" id="aiChkInline" checked> Tự chèn hyperlink nội bộ trong đoạn văn (chỉ URL D1 thật)</label>
+            <label class="ai-chk"><input type="checkbox" id="aiChkRelated" checked> Tự thêm khung "Sản phẩm &amp; Bài viết liên quan" cuối bài</label>
+          </div>
+          <div class="ai-box">
+            <div class="ai-step-head">
+              <span>Link nội bộ D1 tự khớp (0% link chết 404)</span>
+              <button type="button" class="btn btn-outline" style="padding:3px 9px;font-size:11px;" onclick="aiRefreshLinks()">Tìm lại theo từ khóa</button>
+            </div>
+            <div class="ai-link-list" id="aiLinkList"><div style="padding:12px;color:#64748b;font-size:12px;">Đọc URL hoặc bấm "Tìm lại theo từ khóa" để khớp sản phẩm &amp; bài viết liên quan.</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="ai-box">
+            <div class="ai-step-head">
+              <span>Sinh bài viết chuẩn SEO</span>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button type="button" class="ai-mini-tab active" id="aiGenTabBridge" onclick="setAiGenMode('bridge')">Prompt Cầu Nối (0 key)</button>
+                <button type="button" class="ai-mini-tab" id="aiGenTabAuto" onclick="setAiGenMode('auto')">Tự động 1-click</button>
+              </div>
+            </div>
+            <div id="aiPanelBridge">
+              <div class="ai-row" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:700;color:#334155;">1. Prompt gói sẵn nội dung + URL thật D1</span>
+                <button type="button" class="btn btn-outline" style="padding:4px 9px;font-size:11.5px;" onclick="aiBuildPrompt()">Tạo Prompt</button>
+              </div>
+              <textarea id="aiPromptOut" class="ai-prompt-box" readonly placeholder="Bấm 'Tạo Prompt' sau khi đọc URL hoặc dán nội dung gốc..."></textarea>
+              <div class="ai-row" style="margin-top:7px;flex-wrap:wrap;">
+                <button type="button" class="btn-ai-trigger" onclick="aiCopyPrompt()">Copy Prompt</button>
+                <span style="font-size:11.5px;color:#64748b;">Mở nhanh:</span>
+                <a class="btn btn-outline" style="padding:4px 9px;font-size:11.5px;text-decoration:none;" href="https://chat.deepseek.com" target="_blank" rel="noopener">DeepSeek</a>
+                <a class="btn btn-outline" style="padding:4px 9px;font-size:11.5px;text-decoration:none;" href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT</a>
+                <a class="btn btn-outline" style="padding:4px 9px;font-size:11.5px;text-decoration:none;" href="https://gemini.google.com" target="_blank" rel="noopener">Gemini</a>
+              </div>
+              <label for="aiJsonIn" style="margin-top:10px;">2. Dán kết quả JSON từ webchat</label>
+              <textarea id="aiJsonIn" rows="3" placeholder='Dán khối { "title": "...", "content_html": "..." } trả về từ DeepSeek / ChatGPT / Gemini...'></textarea>
+              <div class="ai-row" style="margin-top:7px;justify-content:space-between;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary" onclick="aiParsePastedJson()">Phân tích JSON &amp; Chấm SEO</button>
+                <span style="font-size:11px;color:#64748b;">Tự bóc khối &#96;&#96;&#96;json và lọc URL lạ</span>
+              </div>
+            </div>
+            <div id="aiPanelAuto" style="display:none;">
+              <div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:11px;">
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:#115e59;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+                  <span><b id="aiGeminiModelTxt">Gemini API</b></span>
+                  <span id="aiQuotaTxt">Còn 0/20 lượt hôm nay</span>
+                </div>
+                <div id="aiKeyStatusBox" style="background:#fff;border:1px solid #99f6e4;border-radius:7px;padding:8px 10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
+                  <span id="aiKeyStatusText">Đang kiểm tra Google API Key của tài khoản...</span>
+                  <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-outline" id="aiQuickTestBtn" style="padding:4px 9px;font-size:11px;" onclick="quickTestGeminiInModal()">Test key &amp; model</button>
+                    <button type="button" class="btn btn-outline" id="aiManageKeyBtn" style="padding:4px 9px;font-size:11px;" onclick="goToAccountApiKey()">Quản lý key</button>
+                  </div>
+                </div>
+                <div id="aiQuickTestMsg" style="display:none;font-size:11.5px;margin:-3px 0 8px;padding:6px 8px;border-radius:6px;line-height:1.4;"></div>
+                <button type="button" class="btn-ai-trigger" id="aiAutoGenBtn" style="width:100%;padding:10px;" onclick="aiGenerateAuto()">Sinh bài chuẩn SEO + Chèn link + Gợi ý ảnh (1-click)</button>
+                <div id="aiAutoHint" style="font-size:11.5px;color:#475569;margin-top:7px;"></div>
+              </div>
+            </div>
+            <div class="ai-preview-card" id="aiResultPreview"></div>
+            <div class="msg" id="aiGenMsg" style="margin-top:6px;"></div>
+          </div>
+          <div class="ai-box">
+            <div class="ai-step-head"><span>Chọn ảnh minh họa (tự động tìm miễn phí)</span><span class="ai-step-tag">Bước 3</span></div>
+            <div class="ai-mini-tabs">
+              <button type="button" class="ai-mini-tab active" id="aiImgTabPexels" onclick="setAiImgTab('pexels')">Ảnh miễn phí (Tự động tìm)</button>
+              <button type="button" class="ai-mini-tab" id="aiImgTabProd" onclick="setAiImgTab('prod')">Ảnh SP MasterCare (D1, 0 key)</button>
+            </div>
+            <div id="aiPexelsWrap">
+              <div class="ai-row">
+                <input id="aiImgQuery" placeholder="Từ khóa ảnh tiếng Anh (vd: poodle bath grooming)..." oninput="updateExternalImgLinks()">
+                <button type="button" class="btn btn-outline" onclick="aiSearchPexels()">Tìm ảnh</button>
+              </div>
+              <div class="ai-row" style="margin-top:6px;flex-wrap:wrap;gap:5px;" id="aiExtImgLinks">
+                <span style="font-size:11px;color:#64748b;">Mở nhanh:</span>
+                <a class="btn btn-outline" style="padding:3px 8px;font-size:11px;text-decoration:none;" id="lnkGoogleFree" href="https://www.google.com/search?tbm=isch&tbs=sur:cl&q=dog+cat+pet+care" target="_blank" rel="noopener">Google Ảnh (miễn phí)</a>
+                <a class="btn btn-outline" style="padding:3px 8px;font-size:11px;text-decoration:none;" id="lnkGoogleAll" href="https://www.google.com/search?tbm=isch&q=dog+cat+pet+care" target="_blank" rel="noopener">Google Ảnh</a>
+                <a class="btn btn-outline" style="padding:3px 8px;font-size:11px;text-decoration:none;" id="lnkPexelsWeb" href="https://www.pexels.com/search/dog%20cat/" target="_blank" rel="noopener">Pexels</a>
+                <a class="btn btn-outline" style="padding:3px 8px;font-size:11px;text-decoration:none;" id="lnkUnsplashWeb" href="https://unsplash.com/s/photos/dog-cat" target="_blank" rel="noopener">Unsplash</a>
+                <a class="btn btn-outline" style="padding:3px 8px;font-size:11px;text-decoration:none;" id="lnkPixabayWeb" href="https://pixabay.com/images/search/dog%20cat/" target="_blank" rel="noopener">Pixabay</a>
+              </div>
+              <div id="aiPexelsNote" style="font-size:11.5px;color:#64748b;margin-top:5px;"></div>
+              <div class="ai-img-grid" id="aiPexelsGrid"></div>
+            </div>
+            <div id="aiProdImgWrap" style="display:none;">
+              <div class="ai-img-grid" id="aiProdImgGrid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ai-modal-foot">
+        <div style="font-size:12px;color:#334155;">
+          <span class="badge pill-ok" id="aiSeoScorePill" style="margin-right:6px;">SEO: chưa có kết quả</span>
+          Luôn đổ vào form ở trạng thái <b>Nháp</b> để rà soát trước khi Đăng.
+        </div>
+        <div class="ai-row">
+          <button type="button" class="btn btn-secondary" onclick="closeAiModal()">Hủy</button>
+          <button type="button" class="btn btn-primary" id="aiApplyBtn" onclick="aiApplyToEditor()" disabled>Đổ vào trình soạn thảo (Nháp)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="panel" id="p1">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;flex:1;align-items:center;">
@@ -451,7 +923,7 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
         </select>
         <span id="postCountLabel" style="font-size:12.5px;color:#64748b;font-weight:600;"></span>
       </div>
-      <button type="button" class="btn btn-primary" onclick="cancelEdit();showTab(0);">+ Viết bài mới</button>
+      <button type="button" class="btn btn-primary" onclick="handleNewPostClick()">+ Viết bài mới</button>
     </div>
     <div class="msg" id="postsListMsg" style="margin:0 0 8px;"></div>
     <div class="table-wrap"><table id="postsTable"><tr><th>Tiêu đề</th><th>Chuyên mục</th><th>SEO</th><th>Đọc</th><th>Trạng thái</th><th>Tác giả</th><th>Ngày</th><th></th></tr></table></div>
@@ -475,7 +947,10 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr 140px 110px;gap:12px;">
         <div>
-          <label for="prodCat">Nhóm sản phẩm</label>
+          <label for="prodCat" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <span>Nhóm sản phẩm</span>
+            <button type="button" class="btn btn-outline" style="padding:2px 8px;font-size:11px;font-weight:700;" onclick="openQuickCatModal('product')">+ Tạo mới</button>
+          </label>
           <select id="prodCat">
             <option value="sua-tam-nuoc-hoa">Sữa tắm &amp; Nước hoa</option>
             <option value="ve-ran-tai-mat">Ve rận &amp; Tai Mắt</option>
@@ -571,6 +1046,80 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
     </div>
   </div>
 
+  <div class="panel" id="p${catsTabIndex}">
+    <div class="wp-card" id="catFormCard">
+      <div class="wp-card-head">
+        <span id="catFormTitle">+ Tạo chuyên mục mới</span>
+        <button type="button" class="btn btn-secondary" id="catCancelEditBtn" style="padding:4px 10px;display:none;" onclick="resetCatForm()">Hủy sửa</button>
+      </div>
+      <div style="display:grid;grid-template-columns:180px 1fr 1fr 90px 90px;gap:10px;align-items:end;">
+        <div>
+          <label for="catType">Áp dụng cho</label>
+          <select id="catType">
+            <option value="product">Nhóm sản phẩm</option>
+            <option value="post">Chuyên mục bài viết</option>
+          </select>
+        </div>
+        <div>
+          <label for="catName">Tên chuyên mục</label>
+          <input id="catName" placeholder="VD: Đồ chơi thú cưng" oninput="onCatNameInput()">
+        </div>
+        <div>
+          <label for="catSlug">Đường dẫn (slug)</label>
+          <input id="catSlug" placeholder="tu-dong-tao" oninput="catSlugManual=true">
+        </div>
+        <div>
+          <label for="catIcon">Icon</label>
+          <input id="catIcon" placeholder="🧸" maxlength="12">
+        </div>
+        <div>
+          <label for="catSort">Thứ tự</label>
+          <input id="catSort" type="number" value="10">
+        </div>
+      </div>
+      <div class="actions-row" style="margin-top:12px;">
+        <button type="button" class="btn btn-primary" onclick="saveCategory()">Lưu chuyên mục</button>
+        <span style="font-size:12px;color:#64748b;">Cả Admin &amp; Staff đều tạo mới được; chỉ Admin được sửa/ẩn/xóa.</span>
+      </div>
+      <div class="msg" id="catMsg"></div>
+    </div>
+
+    <div class="wp-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <select id="catFilterType" style="max-width:220px;margin:0;" onchange="renderCategoriesTable()">
+            <option value="">Tất cả (Sản phẩm &amp; Bài viết)</option>
+            <option value="product">Nhóm sản phẩm</option>
+            <option value="post">Chuyên mục bài viết</option>
+          </select>
+          <span id="catCountLabel" style="font-size:12.5px;color:#64748b;font-weight:600;"></span>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="categoriesTable"><tr><th>Loại</th><th>Tên chuyên mục</th><th>Slug</th><th>Đang dùng</th><th>Thứ tự</th><th>Trạng thái</th><th></th></tr></table></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="quickCatModal">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="wp-card-head" style="margin-bottom:8px;">
+        <span id="quickCatModalTitle">+ Tạo chuyên mục mới</span>
+        <button type="button" class="btn btn-secondary" style="padding:4px 10px;" onclick="closeQuickCatModal()">Đóng</button>
+      </div>
+      <input type="hidden" id="quickCatType" value="post">
+      <label for="quickCatName">Tên chuyên mục</label>
+      <input id="quickCatName" placeholder="VD: Khuyến mãi hot" oninput="if(!quickCatSlugManual){ document.getElementById('quickCatSlug').value = slugifyVi(this.value); }">
+      <label for="quickCatSlug">Đường dẫn (slug)</label>
+      <input id="quickCatSlug" placeholder="tu-dong-tao" oninput="quickCatSlugManual=true">
+      <label for="quickCatIcon">Icon / Emoji (tùy chọn)</label>
+      <input id="quickCatIcon" placeholder="VD: 🎁" maxlength="12">
+      <div class="actions-row" style="margin-top:12px;">
+        <button type="button" class="btn btn-primary" onclick="submitQuickCat()">Tạo &amp; chọn ngay</button>
+        <button type="button" class="btn btn-secondary" onclick="closeQuickCatModal()">Hủy</button>
+      </div>
+      <div class="msg" id="quickCatMsg"></div>
+    </div>
+  </div>
+
   <div class="panel" id="p${statsTabIndex}">
     <div class="kpi-row" id="statsKpis"></div>
     <h3 style="font-size:14px;margin:14px 0 6px;">Top sản phẩm được bấm (30 ngày)</h3>
@@ -585,17 +1134,56 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
   ${
     isAdmin
       ? `<div class="panel" id="p${usersTabIndex}">
+    <h3 id="userFormTitle" style="font-size:14px;margin:0 0 8px;">+ Tạo tài khoản mới</h3>
     <label>Tên đăng nhập</label><input id="newUsername">
-    <label>Mật khẩu</label><input id="newPassword" type="password">
+    <label id="newPasswordLabel">Mật khẩu</label><input id="newPassword" type="password">
     <label>Họ tên hiển thị</label><input id="newDisplay">
-    <div class="actions-row"><button class="btn btn-primary" onclick="createUser()">+ Tạo tài khoản</button></div>
+    <div class="actions-row">
+      <button class="btn btn-primary" id="userSaveBtn" onclick="createUser()">+ Tạo tài khoản</button>
+      <a class="act" id="userCancelEditBtn" style="display:none;" onclick="cancelEditUser()">Hủy sửa</a>
+    </div>
     <div class="msg" id="userMsg"></div>
-    <div class="table-wrap"><table id="usersTable"><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th></th></tr></table></div>
+    <div class="table-wrap"><table id="usersTable"><tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Google Key</th><th></th></tr></table></div>
   </div>`
       : ""
   }
 
   <div class="panel" id="p${pwTabIndex}">
+    <div style="border:1px solid #99f6e4;background:#f0fdfa;border-radius:10px;padding:15px;margin-bottom:18px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <h3 style="font-size:14.5px;margin:0;color:#0f766e;">Google Gemini API Key cá nhân</h3>
+        <span class="badge pill-ok" id="myGeminiStatusBadge">Đang kiểm tra...</span>
+      </div>
+      <div style="font-size:12px;color:#334155;margin-bottom:8px;line-height:1.5;">
+        Mỗi nhân viên tự gắn 1 lần key Google riêng của mình để dùng tính năng <b>AI Tạo từ Link</b>. Key được <b>mã hóa AES-GCM</b> khi lưu trên server và không bao giờ hiển thị lại key gốc.
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:#0f766e;font-weight:700;margin-left:4px;">Lấy key miễn phí tại Google AI Studio &nearr;</a>
+      </div>
+      <div id="myGeminiSecretWarn" style="display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:7px;padding:8px 10px;font-size:12px;margin-bottom:8px;"></div>
+      <label for="myGeminiKeyInput" style="color:#115e59;margin-top:6px;">API Key Google (bắt đầu bằng AIza...)</label>
+      <div class="ai-row">
+        <input type="password" id="myGeminiKeyInput" autocomplete="off" data-lpignore="true" spellcheck="false" maxlength="256" placeholder="Dán key AIza... mới để lưu hoặc thay thế (để trống nếu chỉ muốn đổi model / test key đã lưu)">
+        <button type="button" class="btn btn-outline" style="padding:8px 11px;font-size:12px;" onclick="toggleKeyVisibility('myGeminiKeyInput', this)">Hiện</button>
+      </div>
+      <div class="ai-grid2" style="margin-top:6px;">
+        <div>
+          <label for="myGeminiModel" style="color:#115e59;">Model Gemini sử dụng</label>
+          <select id="myGeminiModel"></select>
+        </div>
+        <div>
+          <label style="color:#115e59;">Key đang lưu trên tài khoản</label>
+          <div id="myGeminiMetaBox" style="padding:9px 11px;border:1px solid #99f6e4;border-radius:8px;background:#fff;font-size:12.5px;color:#334155;">Chưa có</div>
+        </div>
+      </div>
+      <div class="actions-row" style="margin-top:12px;">
+        <button type="button" class="btn-ai-trigger" id="myGeminiSaveBtn" style="padding:9px 16px;" onclick="saveMyGeminiKey()">Lưu API Key &amp; Model</button>
+        <button type="button" class="btn btn-outline" id="myGeminiTestBtn" style="padding:9px 14px;" onclick="testMyGeminiKey()">Test key &amp; model</button>
+        <button type="button" class="btn btn-outline" id="myGeminiDelBtn" style="padding:9px 14px;color:#b91c1c;border-color:#fecaca;display:none;" onclick="deleteMyGeminiKey()">Xóa key đã lưu</button>
+      </div>
+      <div class="msg" id="myGeminiMsg"></div>
+      <div id="myGeminiTestMsg" style="display:none;margin-top:8px;padding:9px 11px;border-radius:8px;font-size:12.5px;line-height:1.45;"></div>
+    </div>
+
+    <h3 style="font-size:14.5px;margin:0 0 6px;color:#1c3d5a;">Đổi mật khẩu tài khoản</h3>
     <label>Mật khẩu hiện tại</label><input id="curPassword" type="password">
     <label>Mật khẩu mới</label><input id="newPasswordSelf" type="password">
     <label>Nhập lại mật khẩu mới</label><input id="newPasswordSelf2" type="password">
@@ -610,12 +1198,23 @@ var editingId = null;
 var slugManuallyEdited = false;
 var savedSelectionRange = null;
 var seoTimer = null;
+var isPostDirty = false;
+var legacySlugLocked = false;
+var legacySlugUnlocked = false;
+var SITE_ORIGIN = (location && (location.protocol === 'https:' || location.protocol === 'http:')) ? location.origin : 'https://mastercareforpet.com';
 var PRODUCTS_TAB = ${productsTabIndex};
+var CATS_TAB = ${catsTabIndex};
 var USERS_TAB = ${usersTabIndex};
+var PW_TAB = ${pwTabIndex};
 var STATS_TAB = ${statsTabIndex};
 var LEADS_TAB = ${leadsTabIndex};
 var IS_ADMIN = ${isAdmin ? "true" : "false"};
+var CURRENT_USER_ID = ${Number(user.id)};
 var PRODUCT_CAT_LABELS = ${JSON.stringify(PRODUCT_CATEGORIES)};
+var allCategoriesCache = [];
+var editingCatId = null;
+var catSlugManual = false;
+var quickCatSlugManual = false;
 var allProductsCache = [];
 var allPostsCache = [];
 var LEGACY_POST_SLUGS = new Set(${JSON.stringify(POST_SLUGS)});
@@ -625,7 +1224,7 @@ var prodSlugManual = false;
 var PRODUCT_SLUGS = ${JSON.stringify(PRODUCT_SLUGS)};
 var INTERNAL_HUBS = [
   { label: "Trang chủ MasterCare For Pet", url: "/" },
-  { label: "Cửa hàng 53 sản phẩm chính hãng", url: "/shop.html" },
+  { label: "Cửa hàng sản phẩm chính hãng", url: "/shop.html" },
   { label: "Tin tức & Cẩm nang chăm sóc", url: "/tin-tuc.html" },
   { label: "Kiến thức về thú cưng", url: "/kien-thuc-ve-thu-cung.html" },
   { label: "Bí quyết chăm sóc các bé", url: "/bi-quyet-cham-soc.html" },
@@ -639,11 +1238,94 @@ function showTab(i){
   document.querySelectorAll('.tab-btn').forEach((b,idx)=>b.classList.toggle('active', idx===i));
   if(i===1) loadPosts();
   if(i===PRODUCTS_TAB) loadProducts();
+  if(i===CATS_TAB) loadCategories();
   if(i===STATS_TAB) loadStats();
   if(i===LEADS_TAB) loadLeads();
   if(USERS_TAB>=0 && i===USERS_TAB) loadUsers();
+  if(i===PW_TAB) loadMyGeminiKey();
 }
-function fmt(cmd, val){ document.getElementById('editor').focus(); document.execCommand(cmd, false, val); scheduleSeoCheck(); }
+function escapeHtmlAttr(str){
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+function saveEditorSelection(){
+  var ed = document.getElementById('editor');
+  var sel = window.getSelection();
+  if(ed && sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)){
+    savedSelectionRange = sel.getRangeAt(0).cloneRange();
+  }
+}
+// ---- Custom Toast & Confirm Dialogs (Zero native alert/confirm/prompt) ----
+function mcToast(message, type){
+  var stack = document.getElementById('mcToastStack');
+  if(!stack) return;
+  var kind = (type === 'success' || type === 'error' || type === 'warn') ? type : 'info';
+  var el = document.createElement('div');
+  el.className = 'mc-toast ' + kind;
+  var txt = document.createElement('span');
+  txt.textContent = String(message || '');
+  var closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'mc-toast-x';
+  closeBtn.innerHTML = '&times;';
+  closeBtn.onclick = function(){ if(el.parentNode) el.parentNode.removeChild(el); };
+  el.append(txt, closeBtn);
+  stack.appendChild(el);
+  setTimeout(function(){ if(el.parentNode) el.parentNode.removeChild(el); }, kind === 'error' ? 5000 : 3500);
+}
+var mcConfirmResolver = null;
+function mcConfirm(title, message, okLabel, isDanger){
+  var modal = document.getElementById('mcConfirmModal');
+  if(!modal) return Promise.resolve(false);
+  document.getElementById('mcConfirmTitle').textContent = title || 'Xác nhận thao tác';
+  document.getElementById('mcConfirmMsg').textContent = message || '';
+  var okBtn = document.getElementById('mcConfirmOkBtn');
+  var cancelBtn = document.getElementById('mcConfirmCancelBtn');
+  okBtn.textContent = okLabel || 'Đồng ý';
+  okBtn.className = 'btn ' + (isDanger ? 'btn-danger' : 'btn-primary');
+  modal.classList.add('open');
+  return new Promise(function(resolve){
+    mcConfirmResolver = resolve;
+    function finish(val){
+      modal.classList.remove('open');
+      mcConfirmResolver = null;
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      resolve(val);
+    }
+    okBtn.onclick = function(){ finish(true); };
+    cancelBtn.onclick = function(){ finish(false); };
+  });
+}
+document.addEventListener('keydown', function(e){
+  if(e.key === 'Escape'){
+    var cm = document.getElementById('mcConfirmModal');
+    if(cm && cm.classList.contains('open') && mcConfirmResolver){
+      cm.classList.remove('open');
+      var fn = mcConfirmResolver; mcConfirmResolver = null; fn(false);
+      return;
+    }
+    closeImgUrlModal();
+  }
+});
+
+async function confirmDiscardUnsaved(){
+  if(!isPostDirty) return true;
+  return await mcConfirm('Chưa lưu thay đổi', 'Bài viết đang soạn chưa được lưu. Bạn có chắc muốn bỏ thay đổi hiện tại?', 'Bỏ thay đổi', true);
+}
+async function handleCancelEditClick(){
+  if(await confirmDiscardUnsaved()) cancelEdit();
+}
+async function handleNewPostClick(){
+  if(!(await confirmDiscardUnsaved())) return;
+  cancelEdit();
+  showTab(0);
+}
+function fmt(cmd, val){ document.getElementById('editor').focus(); document.execCommand(cmd, false, val); isPostDirty = true; scheduleSeoCheck(); }
 function insertHtmlAtCursor(htmlStr){
   var ed = document.getElementById('editor');
   ed.focus();
@@ -654,19 +1336,93 @@ function insertHtmlAtCursor(htmlStr){
   }
   document.execCommand('insertHTML', false, htmlStr);
   savedSelectionRange = null;
+  isPostDirty = true;
   scheduleSeoCheck();
+}
+function insertFigureAtCursor(url, alt, caption, sizeCls, alignCls, autoEdit){
+  var safeUrl = escapeHtmlAttr(url);
+  var safeAlt = escapeHtmlAttr(alt || 'MasterCare For Pet');
+  var capText = caption !== undefined ? String(caption || '').trim() : String(alt || '').trim();
+  var sz = (sizeCls === 'sm' || sizeCls === 'full') ? sizeCls : 'md';
+  var al = (alignCls === 'left' || alignCls === 'right') ? alignCls : 'center';
+  var fig = '<figure class="mc-fig-' + sz + ' mc-align-' + al + '"><img data-mc-new-img="1" src="' + safeUrl + '" alt="' + safeAlt + '">';
+  if(capText) fig += '<figcaption>' + escapeHtmlAttr(capText) + '</figcaption>';
+  fig += '</figure><p><br></p>';
+  insertHtmlAtCursor(fig);
+  var ed = document.getElementById('editor');
+  var inserted = ed ? ed.querySelector('img[data-mc-new-img="1"]') : null;
+  if(inserted){
+    inserted.removeAttribute('data-mc-new-img');
+    if(autoEdit !== false){
+      openImgInspectorFor(inserted);
+      try { inserted.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+      mcToast('Đã chèn ảnh! Anh/chị sửa Alt, chú thích hoặc kích thước ngay bên dưới.', 'success');
+    }
+  }
 }
 function insertImgWithAlt(url){
   var defaultAlt = document.getElementById('focusKeyword').value.trim() || document.getElementById('title').value.trim() || 'MasterCare For Pet';
-  var alt = prompt('Nhập mô tả ảnh (Alt text chuẩn SEO):', defaultAlt);
-  if(alt === null) alt = defaultAlt;
-  var safeUrl = String(url).replace(/"/g, '&quot;');
-  var safeAlt = String(alt).replace(/"/g, '&quot;');
-  insertHtmlAtCursor('<img src="' + safeUrl + '" alt="' + safeAlt + '">');
+  insertFigureAtCursor(url, defaultAlt, defaultAlt, 'md', 'center', true);
 }
-function insertImgUrl(){ const url = prompt('Dán URL ảnh:'); if(url) insertImgWithAlt(url); }
-function insertLink(){ const url = prompt('Nhập đường dẫn (URL):'); if(url){ fmt('createLink', url); } }
-function triggerUpload(){ document.getElementById('imgFileInput').click(); }
+function normalizeEditorLinkUrl(raw){
+  var u = String(raw || '').trim();
+  if(!u) return '';
+  var lower = u.toLowerCase();
+  if(u.startsWith('/') || u.startsWith('#') || lower.startsWith('https://') || lower.startsWith('http://') || lower.startsWith('mailto:') || lower.startsWith('tel:')) return u;
+  if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(u)) return '';
+  return 'https://' + u;
+}
+function insertImgUrl(){
+  if(htmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi chèn ảnh.', 'warn'); return; }
+  saveEditorSelection();
+  document.getElementById('imgUrlInput').value = '';
+  document.getElementById('imgUrlAltInput').value = '';
+  document.getElementById('imgUrlModal').classList.add('open');
+  setTimeout(function(){ document.getElementById('imgUrlInput').focus(); }, 30);
+}
+function closeImgUrlModal(){
+  var m = document.getElementById('imgUrlModal');
+  if(m) m.classList.remove('open');
+}
+function submitImgUrlModal(){
+  var raw = document.getElementById('imgUrlInput').value.trim();
+  if(!raw){ mcToast('Vui lòng dán đường dẫn ảnh.', 'warn'); return; }
+  var lower = raw.toLowerCase();
+  if(/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw) && !lower.startsWith('https://') && !lower.startsWith('http://')){
+    mcToast('Chỉ hỗ trợ URL ảnh http://, https:// hoặc đường dẫn /...', 'error');
+    return;
+  }
+  var alt = document.getElementById('imgUrlAltInput').value.trim() || document.getElementById('focusKeyword').value.trim() || document.getElementById('title').value.trim() || 'MasterCare For Pet';
+  closeImgUrlModal();
+  insertFigureAtCursor(raw, alt, alt, 'md', 'center', true);
+}
+function insertLink(){
+  if(htmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi chèn liên kết.', 'warn'); return; }
+  saveEditorSelection();
+  var selectedText = savedSelectionRange ? savedSelectionRange.toString().trim() : '';
+  var label = selectedText || 'Liên kết mới';
+  insertHtmlAtCursor('<a data-mc-new-link="1" href="https://" target="_blank" rel="noopener noreferrer">' + escapeHtmlAttr(label) + '</a>');
+  var ed = document.getElementById('editor');
+  var inserted = ed ? ed.querySelector('a[data-mc-new-link="1"]') : null;
+  if(inserted){
+    inserted.removeAttribute('data-mc-new-link');
+    openLinkInspectorFor(inserted);
+    var urlEl = document.getElementById('insLinkUrl');
+    if(urlEl){ urlEl.focus(); urlEl.select(); }
+    mcToast('Đã chèn link! Dán URL & chỉnh chữ hiển thị ngay bên dưới.', 'info');
+  }
+}
+function triggerUpload(){ saveEditorSelection(); document.getElementById('imgFileInput').click(); }
+async function unlockLegacySlug(){
+  if(!IS_ADMIN) return;
+  const ok = await mcConfirm('Cảnh báo SEO', 'Đổi slug của bài viết cũ (/posts/*.html) có thể làm hỏng URL cũ và gây lỗi 404 nếu không redirect. Bạn vẫn muốn mở khóa?', 'Mở khóa slug', true);
+  if(!ok) return;
+  legacySlugUnlocked = true;
+  document.getElementById('slug').readOnly = false;
+  document.getElementById('unlockSlugBtn').style.display = 'none';
+  document.getElementById('legacySlugNote').textContent = 'Đã mở khóa slug bài viết cũ — hãy cẩn trọng khi đổi URL!';
+  mcToast('Đã mở khóa slug bài viết cũ.', 'warn');
+}
 
 function openInternalLinkModal(){
   var sel = window.getSelection();
@@ -708,16 +1464,26 @@ function setSerpMode(mode, btn){
   document.querySelectorAll('.serp-switch button').forEach(function(b){ b.classList.remove('active'); });
   btn.classList.add('active');
 }
+function onCoverPreviewError(){
+  var img = document.getElementById('coverPreviewImg');
+  var emp = document.getElementById('coverEmpty');
+  img.style.display = 'none';
+  emp.textContent = 'Không tải được ảnh bìa — kiểm tra lại URL';
+  emp.style.display = 'flex';
+}
 function updateCoverPreview(){
   var url = document.getElementById('coverUrl').value.trim();
   var img = document.getElementById('coverPreviewImg');
   var emp = document.getElementById('coverEmpty');
   if(url){
+    emp.textContent = 'Chưa có ảnh bìa (16:9)';
     img.src = url;
     img.style.display = 'block';
     emp.style.display = 'none';
   } else {
+    img.removeAttribute('src');
     img.style.display = 'none';
+    emp.textContent = 'Chưa có ảnh bìa (16:9)';
     emp.style.display = 'flex';
   }
 }
@@ -760,13 +1526,16 @@ function runLiveSeoCheck(){
   if(!editingId && !slugManuallyEdited){
     slugEl.value = title.trim() ? slugifyVi(title) : '';
   }
+  var curSlugVal = slugEl.value.trim();
+  var curPermalink = postUrl(curSlugVal || 'bai-viet');
   var payload = {
     title: title,
-    slug: slugEl.value.trim(),
+    slug: curSlugVal,
+    permalink: curPermalink,
     seo_title: document.getElementById('seoTitle').value,
     meta_description: document.getElementById('metaDesc').value,
     focus_keyword: document.getElementById('focusKeyword').value,
-    content_html: document.getElementById('editor').innerHTML,
+    content_html: getCleanEditorHtml(),
     cover_image_url: document.getElementById('coverUrl').value,
     cover_image_alt: document.getElementById('coverAlt').value
   };
@@ -795,7 +1564,8 @@ function runLiveSeoCheck(){
     ' · Ảnh: ' + res.stats.images + ' · Mật độ từ khóa: ' + res.stats.density + '% · ~' + mins + ' phút đọc';
 
   // SERP Preview + Title/Meta meters
-  document.getElementById('serpUrl').textContent = 'https://main.mastercareforpet.com/bai-viet/' + (res.effective_slug || 'bai-viet');
+  var previewPath = postUrl(res.effective_slug || 'bai-viet');
+  document.getElementById('serpUrl').textContent = SITE_ORIGIN + previewPath;
   document.getElementById('serpTitle').textContent = (res.effective_title || 'Tiêu đề bài viết') + ' - MasterCare For Pet';
   document.getElementById('serpDesc').textContent = res.effective_excerpt || 'Nhập Meta Description để xem trước kết quả hiển thị trên Google...';
 
@@ -828,7 +1598,7 @@ function runLiveSeoCheck(){
   [
     ['good', 'Open Graph (og:title / og:description)', (res.effective_title || '(Chưa có)') + ' — ' + (res.effective_excerpt || '(Tự trích đoạn)')],
     [payload.cover_image_url.trim() ? 'good' : 'ok', 'Ảnh chia sẻ Facebook / Zalo (og:image)', payload.cover_image_url.trim() || 'Chưa chọn ảnh bìa riêng (dùng ảnh mặc định banner).'],
-    ['good', 'Schema JSON-LD (Article + BreadcrumbList)', 'Tự động gắn khi xem tại /bai-viet/' + (res.effective_slug || 'bai-viet')]
+    ['good', 'Schema JSON-LD (Article + BreadcrumbList)', 'Tự động gắn khi xem tại ' + previewPath]
   ].forEach(function(item){
     var li = document.createElement('li');
     var dot = document.createElement('span'); dot.className = 'dot dot-' + item[0];
@@ -842,19 +1612,108 @@ function runLiveSeoCheck(){
 function scheduleSeoCheck(){
   if(seoTimer) clearTimeout(seoTimer);
   seoTimer = setTimeout(runLiveSeoCheck, 120);
+  scheduleLocalDraftSave();
 }
 
 ['title','seoTitle','metaDesc','focusKeyword','coverUrl','coverAlt'].forEach(function(id){
   document.getElementById(id).addEventListener('input', function(){
+    isPostDirty = true;
     if(id === 'coverUrl') updateCoverPreview();
     scheduleSeoCheck();
   });
 });
+document.getElementById('category').addEventListener('change', function(){ isPostDirty = true; scheduleLocalDraftSave(); });
 document.getElementById('slug').addEventListener('input', function(){
+  if(legacySlugLocked && !legacySlugUnlocked) return;
+  isPostDirty = true;
   slugManuallyEdited = true;
   scheduleSeoCheck();
 });
-document.getElementById('editor').addEventListener('input', scheduleSeoCheck);
+document.getElementById('editor').addEventListener('input', function(){
+  isPostDirty = true;
+  scheduleSeoCheck();
+});
+document.getElementById('htmlSrcArea').addEventListener('input', function(){
+  isPostDirty = true;
+  scheduleSeoCheck();
+});
+window.addEventListener('beforeunload', function(e){
+  if(isPostDirty){ e.preventDefault(); e.returnValue = ''; }
+});
+async function uploadImageBlobAndGetUrl(file, maxW, quality){
+  const data = await compressToWebP(file, maxW, quality);
+  const r = await fetch('/api/upload', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ filename: file.name || 'pasted.webp', content_type: data.type, data_base64: data.b64 })
+  });
+  const d = await r.json().catch(function(){ return {}; });
+  if(!r.ok || !d.url) throw new Error(d.error || ('Lỗi tải ảnh (HTTP ' + r.status + ')'));
+  return d;
+}
+async function dataUrlToBlob(dataUrl){
+  const res = await fetch(dataUrl);
+  return await res.blob();
+}
+async function convertInlineDataImagesInEditor(){
+  const ed = document.getElementById('editor');
+  const imgs = Array.prototype.slice.call(ed.querySelectorAll('img[src^="data:image/"]'));
+  if(!imgs.length) return;
+  const msg = document.getElementById('postMsg');
+  msg.style.color = '#1e40af';
+  msg.textContent = 'Đang tự tải ' + imgs.length + ' ảnh dán lên máy chủ...';
+  let okCount = 0;
+  for(let i = 0; i < imgs.length; i++){
+    const im = imgs[i];
+    try {
+      const blob = await dataUrlToBlob(im.getAttribute('src'));
+      const file = new File([blob], 'pasted-' + Date.now() + '-' + i + '.png', { type: blob.type || 'image/png' });
+      const d = await uploadImageBlobAndGetUrl(file, 1200, 0.82);
+      im.setAttribute('src', d.url);
+      if(!im.getAttribute('alt')){
+        im.setAttribute('alt', document.getElementById('focusKeyword').value.trim() || document.getElementById('title').value.trim() || 'MasterCare For Pet');
+      }
+      okCount++;
+    } catch (err) {
+      im.setAttribute('data-upload-error', '1');
+    }
+  }
+  isPostDirty = true;
+  scheduleSeoCheck();
+  if(okCount === imgs.length){
+    msg.style.color = '#15803d';
+    msg.textContent = 'Đã tự động tải ' + okCount + ' ảnh dán lên máy chủ (WebP).';
+  } else {
+    msg.style.color = '#b91c1c';
+    msg.textContent = 'Một số ảnh dán chưa tải lên được (' + okCount + '/' + imgs.length + '). Vui lòng xóa ảnh lỗi và dùng nút "Tải ảnh lên".';
+  }
+}
+document.getElementById('editor').addEventListener('paste', async function(e){
+  const cd = e.clipboardData;
+  if(!cd) return;
+  const items = cd.items ? Array.prototype.slice.call(cd.items) : [];
+  const imgItem = items.find(function(it){ return it.kind === 'file' && it.type && it.type.indexOf('image/') === 0; });
+  if(imgItem){
+    e.preventDefault();
+    saveEditorSelection();
+    const file = imgItem.getAsFile();
+    if(!file) return;
+    const msg = document.getElementById('postMsg');
+    msg.style.color = '#1e40af';
+    msg.textContent = 'Đang nén WebP và tải ảnh dán lên...';
+    try {
+      const d = await uploadImageBlobAndGetUrl(file, 1200, 0.82);
+      insertImgWithAlt(d.url);
+      msg.style.color = '#15803d';
+      msg.textContent = 'Đã dán & tải ảnh lên (' + d.storage + '): ' + d.url;
+    } catch (err) {
+      msg.style.color = '#b91c1c';
+      msg.textContent = err && err.message ? err.message : 'Không tải được ảnh dán lên.';
+    }
+    return;
+  }
+  setTimeout(function(){ convertInlineDataImagesInEditor(); }, 50);
+});
 
 document.getElementById('imgFileInput').addEventListener('change', async function(e){
   const file = e.target.files && e.target.files[0];
@@ -906,6 +1765,7 @@ document.getElementById('coverFileInput').addEventListener('change', async funct
         document.getElementById('coverAlt').value = document.getElementById('focusKeyword').value.trim() || document.getElementById('title').value.trim();
       }
       updateCoverPreview();
+      isPostDirty = true;
       scheduleSeoCheck();
       msg.style.color = '#15803d';
       msg.textContent = 'Đã tải ảnh bìa: ' + d.url;
@@ -949,7 +1809,7 @@ async function logout(){ await fetch('/api/logout', {method:'POST'}); location.h
 function previewPost(){
   document.getElementById('pvTitle').value = document.getElementById('title').value.trim() || '(Chưa đặt tiêu đề)';
   document.getElementById('pvCat').value = document.getElementById('category').value;
-  document.getElementById('pvContent').value = document.getElementById('editor').innerHTML;
+  document.getElementById('pvContent').value = getCleanEditorHtml();
   document.getElementById('pvSeoTitle').value = document.getElementById('seoTitle').value.trim();
   document.getElementById('pvMetaDesc').value = document.getElementById('metaDesc').value.trim();
   document.getElementById('pvCoverUrl').value = document.getElementById('coverUrl').value.trim();
@@ -957,31 +1817,60 @@ function previewPost(){
   document.getElementById('previewForm').submit();
 }
 
-function cancelEdit(){
+function cancelEdit(keepNotice){
   editingId = null;
   slugManuallyEdited = false;
+  isPostDirty = false;
+  legacySlugLocked = false;
+  legacySlugUnlocked = false;
+  closeImgInspector();
+  closeLinkInspector();
+  if(htmlSourceMode) toggleHtmlSource();
+  kwHighlightOn = false;
+  var kwBtn = document.getElementById('kwHlBtn');
+  if(kwBtn) kwBtn.classList.remove('active');
+  var slugEl = document.getElementById('slug');
+  slugEl.readOnly = false;
+  document.getElementById('legacySlugNote').style.display='none';
+  document.getElementById('unlockSlugBtn').style.display='none';
   document.getElementById('editBanner').style.display='none';
   document.getElementById('cancelEditBtn').style.display='none';
   document.getElementById('submitPostBtn').textContent='Đăng bài ngay';
   document.getElementById('permalinkPrefix').textContent='/bai-viet/';
+  if(!keepNotice){
+    document.getElementById('postNotice').style.display='none';
+    document.getElementById('postMsg').textContent='';
+  }
   ['title','slug','focusKeyword','seoTitle','metaDesc','coverUrl','coverAlt'].forEach(function(id){
     document.getElementById(id).value='';
   });
   document.getElementById('editor').innerHTML='';
+  document.getElementById('htmlSrcArea').value='';
+  clearLocalDraft();
   updateCoverPreview();
   runLiveSeoCheck();
 }
 
 async function editPost(id){
+  if(!(await confirmDiscardUnsaved())) return;
   try {
     const r = await fetch('/api/posts/' + id);
     const p = await r.json().catch(()=>({}));
-    if(!r.ok){ alert(p.error || 'Không tải được bài viết (HTTP ' + r.status + ')'); return; }
+    if(!r.ok){ mcToast(p.error || 'Không tải được bài viết (HTTP ' + r.status + ')', 'error'); return; }
     editingId = p.id;
     slugManuallyEdited = true;
+    const isLegacy = LEGACY_POST_SLUGS.has(p.slug);
+    legacySlugLocked = isLegacy;
+    legacySlugUnlocked = false;
     document.getElementById('title').value = p.title || '';
-    document.getElementById('slug').value = p.slug || '';
-    document.getElementById('permalinkPrefix').textContent = LEGACY_POST_SLUGS.has(p.slug) ? '/posts/' : '/bai-viet/';
+    const slugEl = document.getElementById('slug');
+    slugEl.value = p.slug || '';
+    slugEl.readOnly = isLegacy;
+    document.getElementById('permalinkPrefix').textContent = isLegacy ? '/posts/' : '/bai-viet/';
+    const slugNote = document.getElementById('legacySlugNote');
+    slugNote.style.display = isLegacy ? 'block' : 'none';
+    if(isLegacy){ slugNote.innerHTML = 'Bài viết cũ đang dùng URL <code>/posts/*.html</code> — khóa slug để bảo vệ SEO (không gây lỗi 404).'; }
+    document.getElementById('unlockSlugBtn').style.display = (isLegacy && IS_ADMIN) ? 'inline-flex' : 'none';
     document.getElementById('focusKeyword').value = p.focus_keyword || '';
     document.getElementById('seoTitle').value = p.seo_title || '';
     document.getElementById('metaDesc').value = p.meta_description || '';
@@ -989,10 +1878,15 @@ async function editPost(id){
     document.getElementById('coverAlt').value = p.cover_image_alt || '';
     updateCoverPreview();
     const sel = document.getElementById('category');
-    for(let i=0;i<sel.options.length;i++){
-      if(sel.options[i].value === p.category){ sel.selectedIndex = i; break; }
-    }
+    if(p.category){ ensureSelectOption(sel, p.category, p.category); sel.value = p.category; }
     document.getElementById('editor').innerHTML = p.content_html || '';
+    closeImgInspector();
+    closeLinkInspector();
+    if(htmlSourceMode) toggleHtmlSource();
+    kwHighlightOn = false;
+    var kwB = document.getElementById('kwHlBtn');
+    if(kwB) kwB.classList.remove('active');
+    isPostDirty = false;
     const b = document.getElementById('editBanner');
     b.textContent = 'Đang sửa ' + (p.status === 'draft' ? 'bản nháp' : 'bài viết') + ' #' + p.id + ': ' + p.title;
     b.style.display = 'block';
@@ -1004,7 +1898,7 @@ async function editPost(id){
     try { runLiveSeoCheck(); } catch (_) {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (err) {
-    alert('Lỗi kết nối khi tải bài viết: ' + (err && err.message ? err.message : 'Vui lòng thử lại'));
+    mcToast('Lỗi kết nối khi tải bài viết: ' + (err && err.message ? err.message : 'Vui lòng thử lại'), 'error');
   }
 }
 
@@ -1013,8 +1907,7 @@ async function submitPost(status){
   const title = document.getElementById('title').value.trim();
   const slug = document.getElementById('slug').value.trim();
   const category = document.getElementById('category').value;
-  const rawHtml = document.getElementById('editor').innerHTML;
-  const content_html = rawHtml === '<p>Nội dung bài viết...</p>' ? '' : rawHtml;
+  const content_html = getCleanEditorHtml();
   const focus_keyword = document.getElementById('focusKeyword').value.trim();
   const seo_title = document.getElementById('seoTitle').value.trim();
   const meta_description = document.getElementById('metaDesc').value.trim();
@@ -1022,15 +1915,27 @@ async function submitPost(status){
   const cover_image_alt = document.getElementById('coverAlt').value.trim();
   const msg = document.getElementById('postMsg');
   const notice = document.getElementById('postNotice');
-  if(!title){
+  function showPostErr(txt){
     msg.style.color = '#b91c1c';
-    msg.textContent = 'Vui lòng nhập tiêu đề bài viết';
+    msg.textContent = txt;
     notice.style.display = 'block';
     notice.style.background = '#fef2f2';
     notice.style.borderColor = '#fecaca';
     notice.style.color = '#b91c1c';
-    notice.textContent = 'Vui lòng nhập tiêu đề bài viết trước khi lưu.';
+    notice.textContent = txt;
+  }
+  if(!title){
+    showPostErr('Vui lòng nhập tiêu đề bài viết trước khi lưu.');
     document.getElementById('title').focus();
+    return;
+  }
+  if(targetStatus === 'published' && !stripHtmlToText(content_html)){
+    showPostErr('Vui lòng nhập nội dung bài viết trước khi đăng công khai (hoặc bấm "Lưu nháp").');
+    document.getElementById('editor').focus();
+    return;
+  }
+  if(content_html.toLowerCase().includes('data:image/')){
+    showPostErr('Trong bài vẫn còn ảnh dán (data:image) chưa tải xong lên máy chủ. Vui lòng đợi vài giây hoặc xóa ảnh lỗi và dùng nút "Tải ảnh lên".');
     return;
   }
   const pubBtn = document.getElementById('submitPostBtn');
@@ -1048,8 +1953,10 @@ async function submitPost(status){
     const isEditing = Boolean(editingId);
     const method = isEditing ? 'PUT' : 'POST';
     const endpoint = isEditing ? '/api/posts/' + editingId : '/api/posts';
+    const payloadBody = { title, slug, category, content_html, focus_keyword, seo_title, meta_description, cover_image_url, cover_image_alt, status: targetStatus };
+    if(legacySlugUnlocked) payloadBody.unlock_legacy_slug = true;
     const r = await fetch(endpoint, { method, headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ title, slug, category, content_html, focus_keyword, seo_title, meta_description, cover_image_url, cover_image_alt, status: targetStatus }) });
+      body: JSON.stringify(payloadBody) });
     const rawText = await r.text();
     let d = {};
     try { d = JSON.parse(rawText); } catch (_) { d = { error: rawText || ('Lỗi máy chủ (HTTP ' + r.status + ')') }; }
@@ -1088,13 +1995,20 @@ async function submitPost(status){
       if(targetStatus === 'draft'){
         editingId = d.id || editingId;
         slugManuallyEdited = true;
+        isPostDirty = false;
+        clearLocalDraft();
+        if(d.slug){
+          document.getElementById('slug').value = d.slug;
+          document.getElementById('permalinkPrefix').textContent = LEGACY_POST_SLUGS.has(d.slug) ? '/posts/' : '/bai-viet/';
+        }
         const b = document.getElementById('editBanner');
         b.textContent = 'Đang sửa bản nháp #' + editingId + ': ' + title;
         b.style.display = 'block';
         pubBtn.textContent = 'Xuất bản bài này';
         document.getElementById('cancelEditBtn').style.display = 'inline-block';
+        try { runLiveSeoCheck(); } catch (_) {}
       } else {
-        cancelEdit();
+        cancelEdit(true);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
@@ -1127,10 +2041,11 @@ async function submitPost(status){
 async function publishPost(id){
   try {
     const r = await fetch('/api/posts/' + id + '/publish', { method:'POST' });
-    if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Không xuất bản được'); }
+    if(!r.ok){ const d = await r.json().catch(()=>({})); mcToast(d.error || 'Không xuất bản được', 'error'); }
+    else { mcToast('Đã xuất bản bài viết thành công!', 'success'); }
     loadPosts();
   } catch (err) {
-    alert('Lỗi kết nối khi xuất bản bài viết');
+    mcToast('Lỗi kết nối khi xuất bản bài viết', 'error');
   }
 }
 
@@ -1249,13 +2164,14 @@ function renderPostsTable(){
 }
 
 async function delPost(id){
-  if(!confirm('Xóa vĩnh viễn bài viết này?')) return;
+  if(!(await mcConfirm('Xóa bài viết', 'Bạn có chắc muốn xóa vĩnh viễn bài viết này? Thao tác không thể hoàn tác.', 'Xóa vĩnh viễn', true))) return;
   try {
     const r = await fetch('/api/posts/'+id, {method:'DELETE'});
-    if(!r.ok){ const d = await r.json().catch(()=>({})); alert(d.error || 'Không xóa được'); }
+    if(!r.ok){ const d = await r.json().catch(()=>({})); mcToast(d.error || 'Không xóa được', 'error'); }
+    else { mcToast('Đã xóa bài viết.', 'success'); }
     loadPosts();
   } catch (err) {
-    alert('Lỗi kết nối khi xóa bài viết');
+    mcToast('Lỗi kết nối khi xóa bài viết', 'error');
   }
 }
 
@@ -1314,23 +2230,64 @@ async function loadLeads(){
   });
 }
 
+var editingUserId = null;
+
 async function createUser(){
   const username = document.getElementById('newUsername').value.trim();
   const password = document.getElementById('newPassword').value;
   const display_name = document.getElementById('newDisplay').value.trim();
+  const el = document.getElementById('userMsg');
+  if(editingUserId){
+    const editedId = editingUserId;
+    const r = await fetch('/api/users/'+editedId, { method:'PUT', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ username, password, display_name }) });
+    const d = await r.json();
+    if(r.ok){
+      if(editedId === CURRENT_USER_ID){
+        const hdrName = document.getElementById('hdrDisplayName');
+        if(hdrName) hdrName.textContent = display_name;
+      }
+      el.style.color='#15803d'; el.textContent='Đã cập nhật tài khoản '+username; cancelEditUser(); loadUsers();
+    }
+    else { el.style.color='#b91c1c'; el.textContent = d.error || 'Lỗi'; }
+    return;
+  }
   const r = await fetch('/api/users', { method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ username, password, display_name }) });
   const d = await r.json();
-  const el = document.getElementById('userMsg');
-  if(r.ok){ el.style.color='#15803d'; el.textContent='Đã tạo tài khoản '+username; loadUsers(); }
+  if(r.ok){ el.style.color='#15803d'; el.textContent='Đã tạo tài khoản '+username; document.getElementById('newUsername').value=''; document.getElementById('newPassword').value=''; document.getElementById('newDisplay').value=''; loadUsers(); }
   else { el.style.color='#b91c1c'; el.textContent = d.error || 'Lỗi'; }
+}
+
+function editUser(u){
+  editingUserId = u.id;
+  document.getElementById('newUsername').value = u.username;
+  document.getElementById('newPassword').value = '';
+  document.getElementById('newDisplay').value = u.display_name;
+  document.getElementById('userFormTitle').textContent = 'Sửa tài khoản: ' + u.username;
+  document.getElementById('newPasswordLabel').textContent = 'Mật khẩu mới (để trống nếu không đổi)';
+  document.getElementById('userSaveBtn').textContent = 'Lưu thay đổi';
+  document.getElementById('userCancelEditBtn').style.display = '';
+  document.getElementById('userMsg').textContent = '';
+  document.getElementById('newDisplay').focus();
+}
+
+function cancelEditUser(){
+  editingUserId = null;
+  document.getElementById('newUsername').value = '';
+  document.getElementById('newPassword').value = '';
+  document.getElementById('newDisplay').value = '';
+  document.getElementById('userFormTitle').textContent = '+ Tạo tài khoản mới';
+  document.getElementById('newPasswordLabel').textContent = 'Mật khẩu';
+  document.getElementById('userSaveBtn').textContent = '+ Tạo tài khoản';
+  document.getElementById('userCancelEditBtn').style.display = 'none';
 }
 
 async function loadUsers(){
   const r = await fetch('/api/users');
   const items = await r.json();
   const tbl = document.getElementById('usersTable');
-  tbl.innerHTML = '<tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th></th></tr>';
+  tbl.innerHTML = '<tr><th>Tài khoản</th><th>Họ tên</th><th>Vai trò</th><th>Google Key</th><th></th></tr>';
   items.forEach(u => {
     const tr = document.createElement('tr');
     const t1 = document.createElement('td'); t1.textContent = u.username;
@@ -1340,14 +2297,38 @@ async function loadUsers(){
     sp.className = 'badge badge-' + (u.role === 'admin' ? 'admin' : 'staff');
     sp.textContent = u.role;
     t3.appendChild(sp);
+    const tKey = document.createElement('td');
+    const kSp = document.createElement('span');
+    if(u.has_gemini_key){
+      kSp.className = 'badge pill-good';
+      kSp.textContent = 'Đã gắn' + (u.gemini_key_mask ? ' (' + u.gemini_key_mask + ')' : '');
+      tKey.appendChild(kSp);
+      if(u.gemini_model){
+        const kMod = document.createElement('div');
+        kMod.style.fontSize = '11px';
+        kMod.style.color = '#475569';
+        kMod.style.marginTop = '2px';
+        kMod.textContent = u.gemini_model;
+        tKey.appendChild(kMod);
+      }
+    } else {
+      kSp.className = 'badge pill-ok';
+      kSp.textContent = 'Chưa gắn';
+      tKey.appendChild(kSp);
+    }
     const t4 = document.createElement('td');
+    const aEdit = document.createElement('a');
+    aEdit.className='act'; aEdit.textContent = 'Sửa';
+    aEdit.style.marginRight = '10px';
+    aEdit.onclick = function(){ editUser(u); };
+    t4.appendChild(aEdit);
     if(u.role !== 'admin'){
       const a = document.createElement('a');
       a.className='del'; a.textContent = u.active ? 'Khóa' : 'Mở khóa';
       a.onclick = function(){ toggleUser(u.id); };
       t4.appendChild(a);
     }
-    tr.append(t1, t2, t3, t4);
+    tr.append(t1, t2, t3, tKey, t4);
     tbl.appendChild(tr);
   });
 }
@@ -1373,6 +2354,192 @@ async function changePassword(){
   } else {
     el.style.color='#b91c1c'; el.textContent = d.error || 'Lỗi';
   }
+}
+
+var GEMINI_DEFAULT_MODELS = ${JSON.stringify(GEMINI_MODEL_OPTIONS)};
+var myGeminiCache = { has_key: false, key_mask: '', model: '', effective_model: '${DEFAULT_GEMINI_MODEL}', secret_configured: false };
+
+function populateGeminiModelSelect(selectedModel, extraModels){
+  var sel = document.getElementById('myGeminiModel');
+  if(!sel) return;
+  var cur = selectedModel || sel.value || '${DEFAULT_GEMINI_MODEL}';
+  var seen = {};
+  sel.innerHTML = '';
+  GEMINI_DEFAULT_MODELS.forEach(function(item){
+    seen[item.id] = true;
+    var opt = document.createElement('option');
+    opt.value = item.id; opt.textContent = item.label;
+    sel.appendChild(opt);
+  });
+  (extraModels || []).forEach(function(mid){
+    if(mid && !seen[mid]){
+      seen[mid] = true;
+      var opt = document.createElement('option');
+      opt.value = mid; opt.textContent = mid + ' (Google API trả về)';
+      sel.appendChild(opt);
+    }
+  });
+  if(cur && !seen[cur]){
+    var cOpt = document.createElement('option');
+    cOpt.value = cur; cOpt.textContent = cur;
+    sel.appendChild(cOpt);
+  }
+  sel.value = cur;
+}
+
+function renderGeminiTestBox(boxId, ok, text){
+  var box = document.getElementById(boxId);
+  if(!box) return;
+  box.style.display = 'block';
+  box.style.background = ok ? '#dcfce7' : '#fef2f2';
+  box.style.border = ok ? '1px solid #86efac' : '1px solid #fecaca';
+  box.style.color = ok ? '#166534' : '#991b1b';
+  box.textContent = text;
+}
+
+async function loadMyGeminiKey(){
+  populateGeminiModelSelect(myGeminiCache.effective_model || '${DEFAULT_GEMINI_MODEL}', []);
+  var badge = document.getElementById('myGeminiStatusBadge');
+  var meta = document.getElementById('myGeminiMetaBox');
+  var warn = document.getElementById('myGeminiSecretWarn');
+  var delBtn = document.getElementById('myGeminiDelBtn');
+  var saveBtn = document.getElementById('myGeminiSaveBtn');
+  try {
+    var r = await fetch('/api/me/gemini-key');
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok) return;
+    myGeminiCache = d;
+    populateGeminiModelSelect(d.effective_model || d.model || '${DEFAULT_GEMINI_MODEL}', (d.allowed_models || []).map(function(x){ return x.id; }));
+    if(d.secret_configured === false){
+      warn.style.display = 'block';
+      warn.textContent = 'Server chưa cấu hình Worker Secret USER_KEY_SECRET nên tạm thời chưa lưu được API Key mã hóa. Anh vui lòng cấu hình secret này trên Cloudflare trước khi nhân viên lưu key.';
+      if(saveBtn) saveBtn.disabled = true;
+    } else {
+      warn.style.display = 'none';
+      if(saveBtn) saveBtn.disabled = false;
+    }
+    if(d.has_key){
+      badge.className = 'badge pill-good';
+      badge.textContent = 'Đã lưu: ' + (d.key_mask || '***');
+      meta.textContent = (d.key_mask || '***') + (d.updated_at ? ' · Cập nhật ' + d.updated_at : '');
+      if(delBtn) delBtn.style.display = '';
+    } else {
+      badge.className = 'badge pill-ok';
+      badge.textContent = 'Chưa gắn key';
+      meta.textContent = d.server_gemini_ready ? 'Chưa có key riêng (đang dùng key hệ thống)' : 'Chưa gắn Google API Key';
+      if(delBtn) delBtn.style.display = 'none';
+    }
+  } catch (e) {}
+}
+
+async function saveMyGeminiKey(){
+  var inp = document.getElementById('myGeminiKeyInput');
+  var modelSel = document.getElementById('myGeminiModel');
+  var msg = document.getElementById('myGeminiMsg');
+  var apiKey = inp ? inp.value.trim() : '';
+  var model = modelSel ? modelSel.value : '${DEFAULT_GEMINI_MODEL}';
+  if(!apiKey && !myGeminiCache.has_key){
+    msg.style.color = '#b91c1c';
+    msg.textContent = 'Vui lòng dán Google Gemini API Key (bắt đầu bằng AIza...) trước khi lưu.';
+    return;
+  }
+  var btn = document.getElementById('myGeminiSaveBtn');
+  if(btn) btn.disabled = true;
+  msg.style.color = '#475569'; msg.textContent = 'Đang mã hóa và lưu...';
+  try {
+    var payload = { model: model };
+    if(apiKey) payload.api_key = apiKey;
+    var r = await fetch('/api/me/gemini-key', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){
+      msg.style.color = '#b91c1c';
+      msg.textContent = d.error || 'Không lưu được API Key.';
+      return;
+    }
+    if(inp){ inp.value = ''; inp.type = 'password'; }
+    msg.style.color = '#15803d';
+    msg.textContent = 'Đã lưu thành công! Bạn có thể bấm "Test key & model" để kiểm tra ngay.';
+    mcToast('Đã lưu Google API Key cho tài khoản.', 'success');
+    await loadMyGeminiKey();
+  } catch (e) {
+    msg.style.color = '#b91c1c'; msg.textContent = 'Lỗi kết nối khi lưu API Key.';
+  } finally {
+    if(btn && myGeminiCache.secret_configured !== false) btn.disabled = false;
+  }
+}
+
+async function testMyGeminiKey(){
+  var inp = document.getElementById('myGeminiKeyInput');
+  var modelSel = document.getElementById('myGeminiModel');
+  var btn = document.getElementById('myGeminiTestBtn');
+  var apiKey = inp ? inp.value.trim() : '';
+  var model = modelSel ? modelSel.value : '${DEFAULT_GEMINI_MODEL}';
+  if(btn){ btn.disabled = true; btn.textContent = 'Đang kiểm tra...'; }
+  renderGeminiTestBox('myGeminiTestMsg', true, 'Đang gọi thử Google Gemini API với model ' + model + '...');
+  try {
+    var payload = { model: model };
+    if(apiKey) payload.api_key = apiKey;
+    var r = await fetch('/api/me/gemini-key/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(Array.isArray(d.available_models) && d.available_models.length){
+      populateGeminiModelSelect(model, d.available_models);
+    }
+    if(!r.ok || !d.ok){
+      var errTxt = (d.error || 'Kiểm tra thất bại.');
+      if(Array.isArray(d.available_models) && d.available_models.length){
+        errTxt += ' (Các model key này hỗ trợ đã được thêm vào ô chọn Model ở trên.)';
+      }
+      renderGeminiTestBox('myGeminiTestMsg', false, 'Lỗi: ' + errTxt);
+      return;
+    }
+    var srcLabel = d.key_source === 'input' ? 'key vừa nhập (chưa lưu)' : (d.key_source === 'user' ? 'key đã lưu của bạn' : 'key hệ thống');
+    var info = 'Hoạt động tốt! (' + srcLabel + ' · model ' + d.model + ' · ' + (d.latency_ms || 0) + 'ms · phản hồi: "' + (d.reply || 'OK') + '")';
+    if(Array.isArray(d.available_models) && d.available_models.length){
+      info += ' · Tìm thấy ' + d.available_models.length + ' model Gemini khả dụng.';
+    }
+    renderGeminiTestBox('myGeminiTestMsg', true, info);
+  } catch (e) {
+    renderGeminiTestBox('myGeminiTestMsg', false, 'Lỗi kết nối khi test Google Gemini API.');
+  } finally {
+    if(btn){ btn.disabled = false; btn.textContent = 'Test key & model'; }
+  }
+}
+
+async function deleteMyGeminiKey(){
+  var ok = await mcConfirm('Xóa Google API Key đã lưu trên tài khoản của bạn?', { title: 'Xóa Google API Key', okText: 'Xóa key', danger: true });
+  if(!ok) return;
+  try {
+    var r = await fetch('/api/me/gemini-key', { method: 'DELETE' });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){
+      mcToast(d.error || 'Không xóa được API Key.', 'error');
+      return;
+    }
+    document.getElementById('myGeminiMsg').style.color = '#15803d';
+    document.getElementById('myGeminiMsg').textContent = 'Đã xóa Google API Key khỏi tài khoản.';
+    document.getElementById('myGeminiTestMsg').style.display = 'none';
+    mcToast('Đã xóa Google API Key đã lưu.', 'success');
+    await loadMyGeminiKey();
+  } catch (e) {
+    mcToast('Lỗi kết nối khi xóa API Key.', 'error');
+  }
+}
+
+function goToAccountApiKey(){
+  closeAiModal();
+  showTab(PW_TAB);
+  setTimeout(function(){
+    var inp = document.getElementById('myGeminiKeyInput');
+    if(inp) inp.focus();
+  }, 60);
 }
 function prodFmt(cmd, val){ document.getElementById('prodDescEditor').focus(); document.execCommand(cmd, false, val); }
 function onProdTitleInput(){
@@ -1533,9 +2700,10 @@ async function toggleProductStatus(id){
   loadProducts();
 }
 async function deleteProduct(id){
-  if(!confirm('Xóa vĩnh viễn sản phẩm này khỏi hệ thống?')) return;
+  if(!(await mcConfirm('Xóa sản phẩm', 'Xóa vĩnh viễn sản phẩm này khỏi hệ thống?', 'Xóa vĩnh viễn', true))) return;
   const r = await fetch('/api/products/' + id, { method:'DELETE' });
-  if(r.ok) loadProducts();
+  if(r.ok){ mcToast('Đã xóa sản phẩm.', 'success'); loadProducts(); }
+  else { mcToast('Không xóa được sản phẩm.', 'error'); }
 }
 async function loadProducts(){
   const r = await fetch('/api/products?include_hidden=1');
@@ -1602,12 +2770,1420 @@ function renderProductsTable(){
   });
 }
 
+function ensureSelectOption(sel, value, label){
+  if(!sel || !value) return;
+  for(var k=0;k<sel.options.length;k++){
+    if(sel.options[k].value === value) return;
+  }
+  var opt = document.createElement('option');
+  opt.value = value;
+  opt.textContent = label || value;
+  sel.appendChild(opt);
+}
+function syncCategorySelects(){
+  var prodCats = allCategoriesCache.filter(function(c){ return c.type === 'product'; });
+  var postCats = allCategoriesCache.filter(function(c){ return c.type === 'post'; });
+  if(prodCats.length){
+    var nextLabels = {};
+    prodCats.forEach(function(c){ nextLabels[c.slug] = c.name; });
+    PRODUCT_CAT_LABELS = nextLabels;
+    var prodSel = document.getElementById('prodCat');
+    var prodFilter = document.getElementById('prodFilterCat');
+    if(prodSel){
+      var prevP = prodSel.value;
+      prodSel.innerHTML = '';
+      prodCats.forEach(function(c){
+        if(c.status === 'hidden' && c.slug !== prevP) return;
+        var opt = document.createElement('option');
+        opt.value = c.slug;
+        opt.textContent = c.name + (c.status === 'hidden' ? ' (Đã ẩn)' : '');
+        prodSel.appendChild(opt);
+      });
+      if(prevP){ ensureSelectOption(prodSel, prevP, PRODUCT_CAT_LABELS[prevP] || prevP); prodSel.value = prevP; }
+    }
+    if(prodFilter){
+      var prevPF = prodFilter.value;
+      prodFilter.innerHTML = '<option value="">Tất cả (' + prodCats.length + ' nhóm)</option>';
+      prodCats.forEach(function(c){
+        var opt = document.createElement('option');
+        opt.value = c.slug;
+        opt.textContent = c.name + (c.status === 'hidden' ? ' (Đã ẩn)' : '');
+        prodFilter.appendChild(opt);
+      });
+      prodFilter.value = prevPF;
+    }
+  }
+  if(postCats.length){
+    var postSel = document.getElementById('category');
+    var postFilter = document.getElementById('postFilterCat');
+    if(postSel){
+      var prevC = postSel.value;
+      postSel.innerHTML = '';
+      postCats.forEach(function(c){
+        if(c.status === 'hidden' && c.name !== prevC) return;
+        var opt = document.createElement('option');
+        opt.value = c.name;
+        opt.textContent = c.name + (c.status === 'hidden' ? ' (Đã ẩn)' : '');
+        postSel.appendChild(opt);
+      });
+      if(prevC){ ensureSelectOption(postSel, prevC, prevC); postSel.value = prevC; }
+    }
+    if(postFilter){
+      var prevCF = postFilter.value;
+      postFilter.innerHTML = '<option value="">Tất cả chuyên mục</option>';
+      postCats.forEach(function(c){
+        var opt = document.createElement('option');
+        opt.value = c.name;
+        opt.textContent = c.name + (c.status === 'hidden' ? ' (Đã ẩn)' : '');
+        postFilter.appendChild(opt);
+      });
+      postFilter.value = prevCF;
+    }
+  }
+  if(allProductsCache && allProductsCache.length) renderProductsTable();
+}
+async function loadCategories(){
+  try{
+    const r = await fetch('/api/categories?include_hidden=1');
+    if(!r.ok) return;
+    allCategoriesCache = await r.json();
+    syncCategorySelects();
+    renderCategoriesTable();
+  }catch(e){}
+}
+function onCatNameInput(){
+  if(!editingCatId && !catSlugManual){
+    document.getElementById('catSlug').value = slugifyVi(document.getElementById('catName').value);
+  }
+}
+function resetCatForm(){
+  editingCatId = null;
+  catSlugManual = false;
+  document.getElementById('catFormTitle').textContent = '+ Tạo chuyên mục mới';
+  document.getElementById('catCancelEditBtn').style.display = 'none';
+  document.getElementById('catType').disabled = false;
+  document.getElementById('catName').value = '';
+  document.getElementById('catSlug').value = '';
+  document.getElementById('catIcon').value = '';
+  document.getElementById('catSort').value = '10';
+  document.getElementById('catMsg').textContent = '';
+}
+function startEditCategory(c){
+  editingCatId = c.id;
+  catSlugManual = true;
+  document.getElementById('catFormTitle').textContent = 'Đang sửa chuyên mục #' + c.id;
+  document.getElementById('catCancelEditBtn').style.display = 'inline-block';
+  document.getElementById('catType').value = c.type;
+  document.getElementById('catType').disabled = true;
+  document.getElementById('catName').value = c.name || '';
+  document.getElementById('catSlug').value = c.slug || '';
+  document.getElementById('catIcon').value = c.icon || '';
+  document.getElementById('catSort').value = c.sort_order || 0;
+  document.getElementById('catMsg').textContent = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+async function saveCategory(){
+  const el = document.getElementById('catMsg');
+  const payload = {
+    type: document.getElementById('catType').value,
+    name: document.getElementById('catName').value.trim(),
+    slug: document.getElementById('catSlug').value.trim(),
+    icon: document.getElementById('catIcon').value.trim(),
+    sort_order: Number(document.getElementById('catSort').value) || 0
+  };
+  if(!payload.name){ el.style.color='#b91c1c'; el.textContent='Vui lòng nhập tên chuyên mục'; return; }
+  const url = editingCatId ? '/api/categories/' + editingCatId : '/api/categories';
+  const method = editingCatId ? 'PUT' : 'POST';
+  const r = await fetch(url, { method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+  const d = await r.json();
+  if(r.ok){
+    const msgTxt = editingCatId ? 'Đã cập nhật chuyên mục!' : 'Đã tạo chuyên mục mới!';
+    resetCatForm();
+    el.style.color='#15803d';
+    el.textContent = msgTxt;
+    await loadCategories();
+  } else {
+    el.style.color='#b91c1c';
+    el.textContent = d.error || 'Lỗi lưu chuyên mục';
+  }
+}
+async function toggleCategoryStatus(c){
+  const nextStatus = c.status === 'active' ? 'hidden' : 'active';
+  const r = await fetch('/api/categories/' + c.id, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ status: nextStatus })
+  });
+  if(r.ok){ mcToast(nextStatus === 'active' ? 'Đã hiện chuyên mục.' : 'Đã ẩn chuyên mục.', 'success'); await loadCategories(); }
+  else {
+    const d = await r.json().catch(function(){ return {}; });
+    mcToast(d.error || 'Không thể đổi trạng thái', 'error');
+  }
+}
+async function deleteCategory(c){
+  if(!(await mcConfirm('Xóa chuyên mục', 'Xóa vĩnh viễn chuyên mục "' + c.name + '"?', 'Xóa vĩnh viễn', true))) return;
+  const r = await fetch('/api/categories/' + c.id, { method:'DELETE' });
+  const d = await r.json().catch(function(){ return {}; });
+  if(r.ok){ mcToast('Đã xóa chuyên mục.', 'success'); await loadCategories(); }
+  else { mcToast(d.error || 'Không thể xóa chuyên mục', 'error'); }
+}
+function renderCategoriesTable(){
+  const tbl = document.getElementById('categoriesTable');
+  if(!tbl) return;
+  const typeF = document.getElementById('catFilterType').value;
+  tbl.innerHTML = '<tr><th>Loại</th><th>Tên chuyên mục</th><th>Slug</th><th>Đang dùng</th><th>Thứ tự</th><th>Trạng thái</th><th></th></tr>';
+  const rows = allCategoriesCache.filter(function(c){ return !typeF || c.type === typeF; });
+  const cntEl = document.getElementById('catCountLabel');
+  if(cntEl) cntEl.textContent = rows.length + ' chuyên mục';
+  if(!rows.length){
+    const trE = document.createElement('tr');
+    const tdE = document.createElement('td');
+    tdE.colSpan = 7; tdE.style.cssText = 'text-align:center;color:#64748b;padding:18px;';
+    tdE.textContent = 'Chưa có chuyên mục nào.';
+    trE.appendChild(tdE); tbl.appendChild(trE);
+    return;
+  }
+  rows.forEach(function(c){
+    const tr = document.createElement('tr');
+    const tdType = document.createElement('td');
+    const spT = document.createElement('span');
+    spT.className = 'badge ' + (c.type === 'product' ? 'badge-admin' : 'badge-pub');
+    spT.textContent = c.type === 'product' ? 'Sản phẩm' : 'Bài viết';
+    tdType.appendChild(spT);
+
+    const tdName = document.createElement('td');
+    tdName.style.fontWeight = '700';
+    tdName.textContent = (c.icon ? c.icon + ' ' : '') + c.name;
+
+    const tdSlug = document.createElement('td');
+    const code = document.createElement('code');
+    code.style.cssText = 'font-size:12px;color:#1d4ed8;';
+    code.textContent = c.slug;
+    tdSlug.appendChild(code);
+
+    const tdCnt = document.createElement('td');
+    tdCnt.textContent = String(c.item_count || 0) + (c.type === 'product' ? ' SP' : ' bài');
+
+    const tdSort = document.createElement('td');
+    tdSort.textContent = String(c.sort_order || 0);
+
+    const tdSt = document.createElement('td');
+    const spSt = document.createElement('span');
+    spSt.className = 'badge ' + (c.status === 'active' ? 'badge-pub' : 'badge-draft');
+    spSt.textContent = c.status === 'active' ? 'Đang hiện' : 'Đang ẩn';
+    tdSt.appendChild(spSt);
+
+    const tdAct = document.createElement('td');
+    tdAct.style.whiteSpace = 'nowrap';
+    if(IS_ADMIN && c.id){
+      const bEdit = document.createElement('a'); bEdit.className='act'; bEdit.textContent='Sửa'; bEdit.onclick=function(){ startEditCategory(c); };
+      const bTog = document.createElement('a'); bTog.className='act'; bTog.textContent=c.status==='active'?'Ẩn':'Hiện'; bTog.onclick=function(){ toggleCategoryStatus(c); };
+      const bDel = document.createElement('a'); bDel.className='del'; bDel.textContent='Xóa'; bDel.onclick=function(){ deleteCategory(c); };
+      tdAct.append(bEdit, bTog, bDel);
+    } else if(!c.id){
+      tdAct.style.color='#64748b'; tdAct.style.fontSize='11.5px'; tdAct.textContent='Mặc định';
+    }
+    tr.append(tdType, tdName, tdSlug, tdCnt, tdSort, tdSt, tdAct);
+    tbl.appendChild(tr);
+  });
+}
+function openQuickCatModal(type){
+  quickCatSlugManual = false;
+  document.getElementById('quickCatType').value = type;
+  document.getElementById('quickCatModalTitle').textContent = type === 'product' ? '+ Tạo nhóm sản phẩm mới' : '+ Tạo chuyên mục bài viết mới';
+  document.getElementById('quickCatName').value = '';
+  document.getElementById('quickCatSlug').value = '';
+  document.getElementById('quickCatIcon').value = '';
+  document.getElementById('quickCatMsg').textContent = '';
+  document.getElementById('quickCatModal').style.display = 'flex';
+  setTimeout(function(){ document.getElementById('quickCatName').focus(); }, 30);
+}
+function closeQuickCatModal(){
+  document.getElementById('quickCatModal').style.display = 'none';
+}
+async function submitQuickCat(){
+  const el = document.getElementById('quickCatMsg');
+  const type = document.getElementById('quickCatType').value;
+  const name = document.getElementById('quickCatName').value.trim();
+  const slug = document.getElementById('quickCatSlug').value.trim();
+  const icon = document.getElementById('quickCatIcon').value.trim();
+  if(!name){ el.style.color='#b91c1c'; el.textContent='Vui lòng nhập tên chuyên mục'; return; }
+  const r = await fetch('/api/categories', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ type, name, slug, icon, sort_order: 10 })
+  });
+  const d = await r.json().catch(function(){ return {}; });
+  if(r.ok && d.ok){
+    await loadCategories();
+    if(type === 'product'){
+      const pSel = document.getElementById('prodCat');
+      ensureSelectOption(pSel, d.slug, d.name);
+      pSel.value = d.slug;
+    } else {
+      const cSel = document.getElementById('category');
+      ensureSelectOption(cSel, d.name, d.name);
+      cSel.value = d.name;
+    }
+    closeQuickCatModal();
+  } else {
+    el.style.color='#b91c1c';
+    el.textContent = d.error || 'Lỗi tạo chuyên mục';
+  }
+}
+
 runLiveSeoCheck();
+loadCategories();
+
+// ---- AI Post Assistant Modal Logic ----
+var aiState = {
+  srcTab: 'url',
+  genMode: 'bridge',
+  extractedTitle: '',
+  extractedText: '',
+  geminiReady: false,
+  geminiSource: 'none',
+  userGeminiMask: '',
+  geminiModel: '${DEFAULT_GEMINI_MODEL}',
+  pexelsReady: false,
+  matchedLinks: [],
+  parsedPost: null,
+  pickedCoverUrl: '',
+  pickedCoverAlt: '',
+  insertedImgs: []
+};
+
+async function openAiModal(){
+  var aiCat = document.getElementById('aiCategory');
+  var mainCat = document.getElementById('category');
+  if(aiCat && mainCat){
+    aiCat.innerHTML = mainCat.innerHTML;
+    aiCat.value = mainCat.value;
+  }
+  document.getElementById('aiModal').classList.add('open');
+  try {
+    var r = await fetch('/api/ai/status');
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.ok){
+      aiState.geminiReady = Boolean(d.gemini_ready);
+      aiState.geminiSource = d.gemini_source || 'none';
+      aiState.userGeminiMask = d.user_gemini_mask || '';
+      aiState.geminiModel = d.gemini_model || '${DEFAULT_GEMINI_MODEL}';
+      aiState.pexelsReady = Boolean(d.pexels_ready);
+      var pill = document.getElementById('aiModePill');
+      if(aiState.geminiSource === 'user'){
+        pill.textContent = 'Google Key: Tài khoản (' + (aiState.userGeminiMask || '***') + ')';
+      } else if(aiState.geminiSource === 'server'){
+        pill.textContent = 'GEMINI_API_KEY: Sẵn sàng (' + (d.daily_remaining || 0) + '/' + (d.daily_limit || 20) + ')';
+      } else {
+        pill.textContent = 'Prompt Cầu Nối (0 key)';
+      }
+      pill.classList.toggle('ok', aiState.geminiReady);
+      var pPill = document.getElementById('aiPexelsPill');
+      pPill.textContent = aiState.pexelsReady ? 'Ảnh miễn phí: Pexels' : 'Ảnh miễn phí: Openverse (0 key)';
+      pPill.classList.add('ok');
+      document.getElementById('aiGeminiModelTxt').textContent = 'Gemini (' + aiState.geminiModel + ')';
+      document.getElementById('aiQuotaTxt').textContent = aiState.geminiSource === 'user'
+        ? 'Key tài khoản (không trừ lượt server)'
+        : ('Còn ' + (d.daily_remaining || 0) + ' / ' + (d.daily_limit || 20) + ' lượt hôm nay');
+      var qtMsg = document.getElementById('aiQuickTestMsg');
+      if(qtMsg) qtMsg.style.display = 'none';
+      syncAiAutoKeyUi();
+      if(aiState.geminiReady && aiState.genMode === 'bridge' && !document.getElementById('aiPromptOut').value){
+        setAiGenMode('auto');
+      }
+      document.getElementById('aiPexelsNote').textContent = aiState.pexelsReady
+        ? 'Sẵn sàng tự động tìm ảnh Pexels miễn phí (hoặc bấm mở nhanh Google Ảnh bên trên).'
+        : 'Đang dùng nguồn ảnh miễn phí Openverse (0 key, không cần đăng ký) — tự động tìm ngay khi có kết quả bài viết.';
+    }
+  } catch (e) {}
+  if(!aiState.matchedLinks.length) aiRefreshLinks();
+}
+function closeAiModal(){ document.getElementById('aiModal').classList.remove('open'); }
+function setAiSourceTab(tab){
+  aiState.srcTab = tab;
+  var isUrl = tab === 'url';
+  document.getElementById('aiSrcTabUrl').classList.toggle('active', isUrl);
+  document.getElementById('aiSrcTabText').classList.toggle('active', !isUrl);
+  document.getElementById('aiSrcUrlBox').style.display = isUrl ? 'block' : 'none';
+  document.getElementById('aiSrcTextBox').style.display = isUrl ? 'none' : 'block';
+}
+function setAiGenMode(mode){
+  aiState.genMode = mode;
+  var isAuto = mode === 'auto';
+  document.getElementById('aiGenTabBridge').classList.toggle('active', !isAuto);
+  document.getElementById('aiGenTabAuto').classList.toggle('active', isAuto);
+  document.getElementById('aiPanelBridge').style.display = isAuto ? 'none' : 'block';
+  document.getElementById('aiPanelAuto').style.display = isAuto ? 'block' : 'none';
+}
+function setAiImgTab(tab){
+  var isP = tab === 'pexels';
+  document.getElementById('aiImgTabPexels').classList.toggle('active', isP);
+  document.getElementById('aiImgTabProd').classList.toggle('active', !isP);
+  document.getElementById('aiPexelsWrap').style.display = isP ? 'block' : 'none';
+  document.getElementById('aiProdImgWrap').style.display = isP ? 'none' : 'block';
+  if(!isP) renderAiProdImages();
+}
+function getAiSourcePayload(){
+  if(aiState.srcTab === 'text'){
+    return { source_title: document.getElementById('aiKeyword').value.trim(), source_text: document.getElementById('aiManualText').value.trim() };
+  }
+  return { source_title: aiState.extractedTitle, source_text: aiState.extractedText };
+}
+function getSelectedAiLinks(){
+  var checks = document.querySelectorAll('#aiLinkList input[type="checkbox"][data-idx]');
+  var out = [];
+  checks.forEach(function(ch){
+    if(ch.checked){
+      var item = aiState.matchedLinks[Number(ch.getAttribute('data-idx'))];
+      if(item) out.push(item);
+    }
+  });
+  return out;
+}
+function setAiMsg(txt, isErr){
+  var el = document.getElementById('aiGenMsg');
+  el.style.color = isErr ? '#b91c1c' : '#15803d';
+  el.textContent = txt;
+}
+async function aiExtractUrl(){
+  var urlVal = document.getElementById('aiSourceUrl').value.trim();
+  var st = document.getElementById('aiExtractStatus');
+  if(!urlVal){ st.style.display='block'; st.classList.add('err'); st.textContent='Vui lòng dán URL tham khảo.'; return; }
+  var btn = document.getElementById('aiExtractBtn');
+  btn.disabled = true; btn.textContent = 'Đang đọc...';
+  st.style.display='block'; st.classList.remove('err'); st.textContent='Đang đọc và lọc nội dung sạch từ trang nguồn...';
+  try {
+    var r = await fetch('/api/ai/extract-url', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ url: urlVal })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){
+      st.classList.add('err');
+      st.textContent = d.error || 'Không đọc được URL.';
+      return;
+    }
+    aiState.extractedTitle = d.title || '';
+    aiState.extractedText = d.text || '';
+    st.classList.remove('err');
+    st.textContent = 'Đã đọc xong: "' + (d.title || 'Không tiêu đề') + '" · ' + (d.word_count || 0) + ' từ · ' + (d.headings_count || 0) + ' heading. (Để trống Từ khóa chính để AI tự chọn 2–5 từ chuẩn SEO).';
+    checkAiKeywordLen();
+    await aiRefreshLinks();
+  } catch (e) {
+    st.classList.add('err');
+    st.textContent = 'Lỗi kết nối khi đọc URL.';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Đọc nội dung';
+  }
+}
+async function aiRefreshLinks(){
+  var src = getAiSourcePayload();
+  var q = [document.getElementById('aiKeyword').value.trim(), src.source_title].filter(Boolean).join(' ');
+  var cat = document.getElementById('aiCategory').value || '';
+  var box = document.getElementById('aiLinkList');
+  box.innerHTML = '<div style="padding:10px;color:#64748b;font-size:12px;">Đang khớp sản phẩm &amp; bài viết trong D1...</div>';
+  try {
+    var r = await fetch('/api/ai/match-links', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ query: q, category: cat })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){ box.innerHTML='<div style="padding:10px;color:#b91c1c;font-size:12px;">Không tải được danh sách link D1.</div>'; return; }
+    aiState.matchedLinks = d.all || [];
+    renderAiLinks();
+    renderAiProdImages();
+  } catch (e) {
+    box.innerHTML = '<div style="padding:10px;color:#b91c1c;font-size:12px;">Lỗi kết nối khi tìm link D1.</div>';
+  }
+}
+function renderAiLinks(){
+  var box = document.getElementById('aiLinkList');
+  box.innerHTML = '';
+  if(!aiState.matchedLinks.length){
+    box.innerHTML = '<div style="padding:10px;color:#64748b;font-size:12px;">Chưa tìm thấy sản phẩm / bài viết phù hợp.</div>';
+    return;
+  }
+  aiState.matchedLinks.forEach(function(it, idx){
+    var row = document.createElement('label');
+    row.className = 'ai-link-item';
+    row.style.margin = '0';
+    var chk = document.createElement('input');
+    chk.type = 'checkbox'; chk.checked = true; chk.setAttribute('data-idx', String(idx));
+    var info = document.createElement('div');
+    var tag = document.createElement('span');
+    tag.className = 'ai-lt ' + (it.type === 'product' ? 'ai-lt-prod' : 'ai-lt-post');
+    tag.textContent = it.type === 'product' ? 'SP' : 'BÀI';
+    var title = document.createElement('b');
+    title.textContent = it.title + (it.price_text && it.price_text !== 'Liên hệ' ? ' (' + it.price_text + ')' : '');
+    var url = document.createElement('span');
+    url.className = 'ai-link-url';
+    url.textContent = it.url;
+    info.append(tag, title, url);
+    row.append(chk, info);
+    box.appendChild(row);
+  });
+}
+async function aiBuildPrompt(){
+  var src = getAiSourcePayload();
+  if(!src.source_text){ setAiMsg('Hãy đọc URL hoặc dán nội dung thủ công ở Bước 1 trước.', true); return; }
+  setAiMsg('Đang tạo prompt chuẩn SEO...', false);
+  try {
+    var r = await fetch('/api/ai/build-prompt', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        source_title: src.source_title,
+        source_text: src.source_text,
+        category: document.getElementById('aiCategory').value,
+        focus_keyword: document.getElementById('aiKeyword').value.trim(),
+        length_preset: document.getElementById('aiLength').value,
+        selected_links: getSelectedAiLinks(),
+        include_inline_links: document.getElementById('aiChkInline').checked,
+        include_related_block: document.getElementById('aiChkRelated').checked
+      })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){ setAiMsg(d.error || 'Không tạo được prompt.', true); return; }
+    document.getElementById('aiPromptOut').value = d.prompt || '';
+    setAiMsg('Đã tạo Prompt! Bấm "Copy Prompt", dán vào DeepSeek / ChatGPT / Gemini rồi copy JSON trả về.', false);
+  } catch (e) { setAiMsg('Lỗi kết nối khi tạo prompt.', true); }
+}
+async function aiCopyPrompt(){
+  var el = document.getElementById('aiPromptOut');
+  if(!el.value.trim()){ await aiBuildPrompt(); }
+  if(!el.value.trim()) return;
+  try {
+    if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(el.value); }
+    else { el.select(); document.execCommand('copy'); }
+    setAiMsg('Đã copy Prompt vào clipboard! Hãy mở DeepSeek / ChatGPT / Gemini và dán (Ctrl+V).', false);
+  } catch (e) {
+    el.select();
+    setAiMsg('Đã bôi đen Prompt — anh bấm Ctrl+C để copy nhé.', false);
+  }
+}
+function toggleEditorExpand(){
+  var ed = document.getElementById('editor');
+  var btn = document.getElementById('toggleExpandBtn');
+  if(!ed || !btn) return;
+  var exp = ed.classList.toggle('expanded');
+  btn.textContent = exp ? 'Thu gọn khung' : 'Phóng to khung';
+}
+function checkAiKeywordLen(){
+  var kw = (document.getElementById('aiKeyword').value || '').trim();
+  var warn = document.getElementById('aiKwWarn');
+  if(!warn) return;
+  var n = kw ? kw.split(' ').filter(Boolean).length : 0;
+  if(n > 6){
+    warn.style.display = 'block';
+    warn.textContent = 'Từ khóa đang có ' + n + ' từ (hơi dài, chuẩn SEO nên 2–5 từ). AI sẽ tự rút gọn lại.';
+  } else {
+    warn.style.display = 'none';
+  }
+}
+function updateExternalImgLinks(){
+  var q = (document.getElementById('aiImgQuery').value || document.getElementById('aiKeyword').value || 'dog cat pet care').trim();
+  var enc = encodeURIComponent(q);
+  var slug = q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pet-care';
+  var g1 = document.getElementById('lnkGoogleFree');
+  var g2 = document.getElementById('lnkGoogleAll');
+  var px = document.getElementById('lnkPexelsWeb');
+  var un = document.getElementById('lnkUnsplashWeb');
+  var pb = document.getElementById('lnkPixabayWeb');
+  if(g1) g1.href = 'https://www.google.com/search?tbm=isch&tbs=sur:cl&q=' + enc;
+  if(g2) g2.href = 'https://www.google.com/search?tbm=isch&q=' + enc;
+  if(px) px.href = 'https://www.pexels.com/search/' + enc + '/';
+  if(un) un.href = 'https://unsplash.com/s/photos/' + encodeURIComponent(slug);
+  if(pb) pb.href = 'https://pixabay.com/images/search/' + enc + '/';
+}
+function showAiResult(postObj, seoScore, seoStatus){
+  aiState.parsedPost = postObj;
+  aiState.insertedImgs = [];
+  var prev = document.getElementById('aiResultPreview');
+  prev.style.display = 'block';
+  prev.innerHTML = '';
+  var l1 = document.createElement('div');
+  var b1 = document.createElement('b'); b1.textContent = 'Tiêu đề: ';
+  l1.append(b1, document.createTextNode(postObj.title));
+  var l2 = document.createElement('div');
+  var b2 = document.createElement('b'); b2.textContent = 'Meta (' + (postObj.meta_description || '').length + ' ký tự): ';
+  l2.append(b2, document.createTextNode(postObj.meta_description || ''));
+  var l3 = document.createElement('div');
+  var b3 = document.createElement('b'); b3.textContent = 'Từ khóa & Ảnh gợi ý: ';
+  l3.append(b3, document.createTextNode((postObj.focus_keyword || '(tự động)') + ' · ' + (postObj.image_query_en || '')));
+  prev.append(l1, l2, l3);
+  var pill = document.getElementById('aiSeoScorePill');
+  pill.className = 'badge pill-' + (seoStatus || 'ok');
+  pill.textContent = 'SEO dự kiến: ' + (seoScore || 0) + '/100';
+  document.getElementById('aiApplyBtn').disabled = false;
+  var imgQ = postObj.image_query_en || postObj.focus_keyword || 'dog cat pet care';
+  document.getElementById('aiImgQuery').value = imgQ;
+  updateExternalImgLinks();
+  aiSearchPexels();
+}
+async function aiParsePastedJson(){
+  var rawJson = document.getElementById('aiJsonIn').value.trim();
+  if(!rawJson){ setAiMsg('Hãy dán kết quả JSON từ webchat trước.', true); return; }
+  setAiMsg('Đang phân tích JSON & lọc URL nội bộ...', false);
+  try {
+    var r = await fetch('/api/ai/parse-json', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        raw_json: rawJson,
+        selected_links: getSelectedAiLinks(),
+        include_related_block: document.getElementById('aiChkRelated').checked
+      })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){ setAiMsg(d.error || 'JSON không hợp lệ.', true); return; }
+    showAiResult(d.post, d.seo_score, d.seo_status);
+    setAiMsg('Phân tích thành công! Có thể chọn thêm ảnh bên dưới rồi bấm "Đổ vào trình soạn thảo (Nháp)".', false);
+  } catch (e) { setAiMsg('Lỗi kết nối khi phân tích JSON.', true); }
+}
+function toggleKeyVisibility(inputId, btn){
+  var el = document.getElementById(inputId);
+  if(!el) return;
+  var show = el.type === 'password';
+  el.type = show ? 'text' : 'password';
+  if(btn) btn.textContent = show ? 'Ẩn' : 'Hiện';
+}
+function syncAiAutoKeyUi(){
+  var btn = document.getElementById('aiAutoGenBtn');
+  var hint = document.getElementById('aiAutoHint');
+  var stTxt = document.getElementById('aiKeyStatusText');
+  var testBtn = document.getElementById('aiQuickTestBtn');
+  var manageBtn = document.getElementById('aiManageKeyBtn');
+  var ready = Boolean(aiState.geminiReady);
+  if(btn) btn.disabled = !ready;
+  if(testBtn) testBtn.style.display = ready ? '' : 'none';
+  if(stTxt){
+    if(aiState.geminiSource === 'user'){
+      stTxt.innerHTML = '';
+      stTxt.appendChild(document.createTextNode('Google API Key: '));
+      var c = document.createElement('code');
+      c.style.cssText = 'font-family:Consolas,monospace;color:#0f766e;font-weight:700;';
+      c.textContent = aiState.userGeminiMask || '***';
+      stTxt.appendChild(c);
+      if(manageBtn) manageBtn.textContent = 'Quản lý key';
+    } else if(aiState.geminiSource === 'server'){
+      stTxt.textContent = 'Đang dùng Google API Key hệ thống (có thể gắn key riêng)';
+      if(manageBtn) manageBtn.textContent = 'Gắn key riêng';
+    } else {
+      stTxt.innerHTML = '';
+      var w = document.createElement('span');
+      w.style.cssText = 'color:#92400e;font-weight:700;';
+      w.textContent = 'Chưa thêm Google API Key cho tài khoản này';
+      stTxt.appendChild(w);
+      if(manageBtn) manageBtn.textContent = 'Thêm key ngay';
+    }
+  }
+  if(hint){
+    if(aiState.geminiSource === 'user'){
+      hint.textContent = 'Tự dùng key Google đã lưu trên tài khoản của bạn (' + aiState.geminiModel + '). Không trừ lượt server.';
+    } else if(aiState.geminiSource === 'server'){
+      hint.textContent = 'Bấm 1 nút để Gemini viết lại bài chuẩn SEO, chèn link nội bộ D1 và gợi ý từ khóa tìm ảnh.';
+    } else {
+      hint.textContent = 'Vào tab "Tài khoản & API Key" để tự thêm Google API Key 1 lần dùng mãi, hoặc dùng tab Prompt Cầu Nối (0 key).';
+    }
+  }
+}
+async function quickTestGeminiInModal(){
+  var btn = document.getElementById('aiQuickTestBtn');
+  if(btn){ btn.disabled = true; btn.textContent = 'Đang test...'; }
+  renderGeminiTestBox('aiQuickTestMsg', true, 'Đang kiểm tra kết nối Google API Key & model ' + (aiState.geminiModel || '${DEFAULT_GEMINI_MODEL}') + '...');
+  try {
+    var r = await fetch('/api/me/gemini-key/test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: aiState.geminiModel || '${DEFAULT_GEMINI_MODEL}' })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){
+      renderGeminiTestBox('aiQuickTestMsg', false, 'Lỗi: ' + (d.error || 'Key hoặc model chưa sẵn sàng.'));
+      return;
+    }
+    renderGeminiTestBox('aiQuickTestMsg', true, 'Sẵn sàng! model ' + d.model + ' · ' + (d.latency_ms || 0) + 'ms · phản hồi "' + (d.reply || 'OK') + '"');
+  } catch (e) {
+    renderGeminiTestBox('aiQuickTestMsg', false, 'Lỗi kết nối khi test Google API Key.');
+  } finally {
+    if(btn){ btn.disabled = false; btn.textContent = 'Test key & model'; }
+  }
+}
+async function aiGenerateAuto(){
+  var src = getAiSourcePayload();
+  if(!src.source_text){ setAiMsg('Hãy đọc URL hoặc dán nội dung thủ công ở Bước 1 trước.', true); return; }
+  var btn = document.getElementById('aiAutoGenBtn');
+  btn.disabled = true; btn.textContent = 'Đang nhờ Gemini viết bài chuẩn SEO...';
+  setAiMsg('Đang xử lý (thường mất 8–20 giây)...', false);
+  try {
+    var payload = {
+      source_title: src.source_title,
+      source_text: src.source_text,
+      category: document.getElementById('aiCategory').value,
+      focus_keyword: document.getElementById('aiKeyword').value.trim(),
+      length_preset: document.getElementById('aiLength').value,
+      selected_links: getSelectedAiLinks(),
+      include_inline_links: document.getElementById('aiChkInline').checked,
+      include_related_block: document.getElementById('aiChkRelated').checked
+    };
+    var r = await fetch('/api/ai/generate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){ setAiMsg(d.error || 'Không thể sinh bài viết.', true); return; }
+    if(d.used_user_key){
+      document.getElementById('aiQuotaTxt').textContent = 'Key tài khoản (không trừ lượt server)';
+    } else {
+      document.getElementById('aiQuotaTxt').textContent = 'Còn ' + (d.daily_remaining || 0) + ' / ' + (d.daily_limit || 20) + ' lượt hôm nay';
+    }
+    showAiResult(d.post, d.seo_score, d.seo_status);
+    setAiMsg('Đã sinh xong bằng ' + (d.model || 'Gemini') + '! Hãy chọn ảnh (nếu muốn) rồi bấm "Đổ vào trình soạn thảo (Nháp)".', false);
+  } catch (e) {
+    setAiMsg('Lỗi kết nối khi gọi Gemini API.', true);
+  } finally {
+    syncAiAutoKeyUi();
+    btn.textContent = 'Sinh bài chuẩn SEO + Chèn link + Gợi ý ảnh (1-click)';
+  }
+}
+async function aiSearchPexels(){
+  var q = document.getElementById('aiImgQuery').value.trim() || 'cute dog cat pet care';
+  updateExternalImgLinks();
+  var grid = document.getElementById('aiPexelsGrid');
+  var note = document.getElementById('aiPexelsNote');
+  grid.innerHTML = '';
+  note.textContent = 'Đang tự động tìm ảnh miễn phí...';
+  try {
+    var r = await fetch('/api/ai/search-images', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ query: q })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){ note.textContent = d.error || 'Không tìm được ảnh miễn phí lúc này — hãy bấm mở nhanh Google Ảnh bên trên.'; return; }
+    var imgs = d.images || [];
+    var srcLabel = d.source === 'pexels' ? 'Pexels' : 'Openverse (0 key, thương mại)';
+    note.textContent = imgs.length
+      ? ('Tìm thấy ' + imgs.length + ' ảnh miễn phí từ ' + srcLabel + '. Bấm "Ảnh bìa" hoặc "+ Chèn bài" (có thể Copy Image từ Google Ảnh rồi Ctrl+V thẳng vào bài):')
+      : 'Không tìm thấy ảnh phù hợp — thử từ khóa tiếng Anh ngắn hơn hoặc bấm mở nhanh Google Ảnh / Pexels bên trên.';
+    imgs.forEach(function(im){
+      grid.appendChild(buildAiImgCard(im.thumb_url, im.alt, im.download_url, true));
+    });
+  } catch (e) { note.textContent = 'Lỗi kết nối tìm ảnh — anh bấm mở nhanh Google Ảnh / Pexels bên trên.'; }
+}
+function renderAiProdImages(){
+  var grid = document.getElementById('aiProdImgGrid');
+  if(!grid) return;
+  grid.innerHTML = '';
+  var prods = (aiState.matchedLinks || []).filter(function(x){ return x.type === 'product' && x.image_url; });
+  if(!prods.length){
+    grid.innerHTML = '<div style="grid-column:1/-1;font-size:12px;color:#64748b;padding:8px;">Chưa có ảnh sản phẩm khớp.</div>';
+    return;
+  }
+  prods.forEach(function(p){
+    var u = p.image_url.startsWith('http') || p.image_url.startsWith('/') ? p.image_url : '/' + p.image_url;
+    grid.appendChild(buildAiImgCard(u, p.title, u, false));
+  });
+}
+function buildAiImgCard(previewUrl, altText, targetUrl, needImport){
+  var card = document.createElement('div');
+  card.className = 'ai-img-card';
+  if(aiState.pickedCoverUrl === targetUrl) card.classList.add('picked');
+  var img = document.createElement('img');
+  img.src = previewUrl; img.alt = altText || ''; img.loading = 'lazy';
+  var foot = document.createElement('div'); foot.className = 'ai-img-foot';
+  var cap = document.createElement('div'); cap.className = 'ai-img-cap'; cap.textContent = altText || 'Ảnh minh họa';
+  var acts = document.createElement('div'); acts.className = 'ai-img-acts';
+  var btnCover = document.createElement('button'); btnCover.type = 'button'; btnCover.textContent = 'Ảnh bìa';
+  if(aiState.pickedCoverUrl === targetUrl) btnCover.classList.add('active');
+  btnCover.onclick = async function(){
+    var finalUrl = targetUrl;
+    if(needImport){
+      btnCover.disabled = true; btnCover.textContent = 'Đang lưu...';
+      finalUrl = await importPexelsToMedia(targetUrl);
+      btnCover.disabled = false; btnCover.textContent = 'Ảnh bìa';
+      if(!finalUrl) return;
+    }
+    aiState.pickedCoverUrl = finalUrl;
+    aiState.pickedCoverAlt = altText || '';
+    document.querySelectorAll('.ai-img-card').forEach(function(c){ c.classList.remove('picked'); });
+    document.querySelectorAll('.ai-img-acts button.active').forEach(function(b){ b.classList.remove('active'); });
+    card.classList.add('picked'); btnCover.classList.add('active');
+    setAiMsg('Đã chọn ảnh bìa: ' + finalUrl, false);
+  };
+  var btnInsert = document.createElement('button'); btnInsert.type = 'button'; btnInsert.textContent = '+ Chèn bài';
+  btnInsert.onclick = async function(){
+    var finalUrl = targetUrl;
+    if(needImport){
+      btnInsert.disabled = true; btnInsert.textContent = 'Đang lưu...';
+      finalUrl = await importPexelsToMedia(targetUrl);
+      btnInsert.disabled = false; btnInsert.textContent = '+ Chèn bài';
+      if(!finalUrl) return;
+    }
+    aiState.insertedImgs.push({ url: finalUrl, alt: altText || 'MasterCare For Pet' });
+    btnInsert.classList.add('active');
+    setAiMsg('Đã thêm 1 ảnh chèn vào bài viết (' + aiState.insertedImgs.length + ' ảnh).', false);
+  };
+  acts.append(btnCover, btnInsert);
+  foot.append(cap, acts);
+  card.append(img, foot);
+  return card;
+}
+async function importPexelsToMedia(url){
+  setAiMsg('Đang tải ảnh Pexels về máy chủ...', false);
+  try {
+    var r = await fetch('/api/ai/import-image', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ url: url })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok || !d.url){ setAiMsg(d.error || 'Không lưu được ảnh Pexels.', true); return ''; }
+    return d.url;
+  } catch (e) {
+    setAiMsg('Lỗi kết nối khi lưu ảnh Pexels.', true);
+    return '';
+  }
+}
+async function aiApplyToEditor(){
+  var p = aiState.parsedPost;
+  if(!p) return;
+  if(!(await confirmDiscardUnsaved())) return;
+  cancelEdit(true);
+  document.getElementById('title').value = p.title || '';
+  document.getElementById('slug').value = p.slug || '';
+  slugManuallyEdited = true;
+  document.getElementById('focusKeyword').value = p.focus_keyword || '';
+  document.getElementById('seoTitle').value = p.seo_title || '';
+  document.getElementById('metaDesc').value = p.meta_description || '';
+  var targetCat = document.getElementById('aiCategory').value;
+  var mainCat = document.getElementById('category');
+  if(targetCat){ ensureSelectOption(mainCat, targetCat, targetCat); mainCat.value = targetCat; }
+  if(aiState.pickedCoverUrl){
+    document.getElementById('coverUrl').value = aiState.pickedCoverUrl;
+    document.getElementById('coverAlt').value = p.cover_image_alt || aiState.pickedCoverAlt || p.focus_keyword || p.title;
+  } else {
+    document.getElementById('coverAlt').value = p.cover_image_alt || p.focus_keyword || p.title;
+  }
+  var finalHtml = p.content_html || '';
+  if(aiState.insertedImgs.length){
+    var imgBlocks = aiState.insertedImgs.map(function(im){
+      return '<figure class="mc-fig-md mc-align-center"><img src="' + escapeHtmlAttr(im.url) + '" alt="' + escapeHtmlAttr(im.alt) + '"><figcaption>' + escapeHtmlAttr(im.alt) + '</figcaption></figure>';
+    }).join('');
+    var h2Idx = finalHtml.indexOf('</h2>');
+    if(h2Idx !== -1){
+      finalHtml = finalHtml.slice(0, h2Idx + 5) + imgBlocks + finalHtml.slice(h2Idx + 5);
+    } else {
+      finalHtml = imgBlocks + finalHtml;
+    }
+  }
+  document.getElementById('editor').innerHTML = finalHtml;
+  updateCoverPreview();
+  var kwSeed = p.image_query_en || p.focus_keyword || '';
+  if(kwSeed){
+    var mpQ = document.getElementById('mpQuery');
+    if(mpQ){ mpQ.value = kwSeed; syncMpExtLinks(); }
+  }
+  isPostDirty = true;
+  runLiveSeoCheck();
+  scheduleLocalDraftSave();
+  var notice = document.getElementById('postNotice');
+  notice.style.display = 'block';
+  notice.style.background = '#f0fdfa';
+  notice.style.borderColor = '#99f6e4';
+  notice.style.color = '#115e59';
+  notice.textContent = 'Đã đổ bài viết AI vào trình soạn thảo (chưa đăng). Anh/chị dùng "Kho ảnh nhanh" bên phải để thêm ảnh bìa/ảnh bài, bấm vào ảnh để sửa Alt & chú thích, rồi bấm "Lưu nháp" hoặc "Đăng bài ngay".';
+  closeAiModal();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ---- Upgraded Editor: Clean HTML, Keyword Highlight, Source Mode, Blockquote, Table ----
+var htmlSourceMode = false;
+var kwHighlightOn = false;
+var inspectedFig = null;
+var inspectedImg = null;
+var insImgSize = 'md';
+var insImgAlign = 'center';
+var inspectedLinkEl = null;
+var mpActiveTab = 'free';
+var localDraftTimer = null;
+var LOCAL_DRAFT_KEY = 'mc_post_draft_v1';
+
+function stripKwHighlightsInNode(root){
+  var marks = Array.prototype.slice.call(root.querySelectorAll('mark.mc-kw-hl'));
+  marks.forEach(function(m){
+    var parent = m.parentNode;
+    if(!parent) return;
+    while(m.firstChild) parent.insertBefore(m.firstChild, m);
+    parent.removeChild(m);
+    parent.normalize();
+  });
+}
+function getCleanEditorHtml(){
+  if(htmlSourceMode){
+    return document.getElementById('htmlSrcArea').value;
+  }
+  var ed = document.getElementById('editor');
+  var clone = ed.cloneNode(true);
+  stripKwHighlightsInNode(clone);
+  clone.querySelectorAll('.mc-fig-selected').forEach(function(el){
+    el.classList.remove('mc-fig-selected');
+    if(!el.className.trim()) el.removeAttribute('class');
+  });
+  return clone.innerHTML;
+}
+function toggleKwHighlight(){
+  var btn = document.getElementById('kwHlBtn');
+  var ed = document.getElementById('editor');
+  if(htmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi tô sáng từ khóa.', 'warn'); return; }
+  if(kwHighlightOn){
+    stripKwHighlightsInNode(ed);
+    kwHighlightOn = false;
+    btn.classList.remove('active');
+    return;
+  }
+  var kw = (document.getElementById('focusKeyword').value || '').trim();
+  if(!kw){ mcToast('Vui lòng nhập Từ khóa chính (Focus Keyphrase) ở mục 2 bên dưới trước.', 'warn'); return; }
+  stripKwHighlightsInNode(ed);
+  var kwLower = kw.toLowerCase();
+  var walker = document.createTreeWalker(ed, NodeFilter.SHOW_TEXT, null);
+  var textNodes = [];
+  var node;
+  while((node = walker.nextNode())){
+    if(!node.nodeValue || !node.parentNode) continue;
+    var pTag = node.parentNode.nodeName;
+    if(pTag === 'SCRIPT' || pTag === 'STYLE' || pTag === 'MARK') continue;
+    if(node.nodeValue.toLowerCase().indexOf(kwLower) !== -1) textNodes.push(node);
+  }
+  var hits = 0;
+  textNodes.forEach(function(tn){
+    var val = tn.nodeValue;
+    var lower = val.toLowerCase();
+    var frag = document.createDocumentFragment();
+    var pos = 0;
+    while(true){
+      var idx = lower.indexOf(kwLower, pos);
+      if(idx === -1) break;
+      if(idx > pos) frag.appendChild(document.createTextNode(val.slice(pos, idx)));
+      var mk = document.createElement('mark');
+      mk.className = 'mc-kw-hl';
+      mk.textContent = val.slice(idx, idx + kw.length);
+      frag.appendChild(mk);
+      hits++;
+      pos = idx + kw.length;
+    }
+    if(pos < val.length) frag.appendChild(document.createTextNode(val.slice(pos)));
+    tn.parentNode.replaceChild(frag, tn);
+  });
+  kwHighlightOn = true;
+  btn.classList.add('active');
+  var msg = document.getElementById('postMsg');
+  msg.style.color = '#1e40af';
+  msg.textContent = 'Đã tô sáng ' + hits + ' vị trí chứa từ khóa "' + kw + '" trong bài (không ảnh hưởng khi lưu).';
+}
+function toggleHtmlSource(){
+  var ed = document.getElementById('editor');
+  var area = document.getElementById('htmlSrcArea');
+  var btn = document.getElementById('htmlModeBtn');
+  closeImgInspector();
+  closeLinkInspector();
+  if(!htmlSourceMode){
+    if(kwHighlightOn){
+      stripKwHighlightsInNode(ed);
+      kwHighlightOn = false;
+      document.getElementById('kwHlBtn').classList.remove('active');
+    }
+    area.value = getCleanEditorHtml();
+    ed.style.display = 'none';
+    area.style.display = 'block';
+    htmlSourceMode = true;
+    btn.classList.add('active');
+  } else {
+    ed.innerHTML = area.value;
+    area.style.display = 'none';
+    ed.style.display = 'block';
+    htmlSourceMode = false;
+    btn.classList.remove('active');
+    runLiveSeoCheck();
+  }
+}
+function insertBlockquote(){
+  if(htmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi chèn trích dẫn.', 'warn'); return; }
+  saveEditorSelection();
+  var sel = savedSelectionRange ? savedSelectionRange.toString().trim() : '';
+  var txt = sel || 'Lưu ý: Đưa bé đi khám bác sĩ thú y ngay nếu có dấu hiệu bất thường.';
+  insertHtmlAtCursor('<blockquote><p>' + escapeHtmlAttr(txt) + '</p></blockquote><p><br></p>');
+  mcToast('Đã chèn khung trích dẫn — bấm thẳng vào chữ để chỉnh sửa.', 'info');
+}
+function insertTableQuick(){
+  if(htmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi chèn bảng.', 'warn'); return; }
+  saveEditorSelection();
+  var html = '<table><thead><tr><th>Tiêu đề 1</th><th>Tiêu đề 2</th><th>Tiêu đề 3</th></tr></thead><tbody><tr><td>Nội dung</td><td>Nội dung</td><td>Nội dung</td></tr><tr><td>Nội dung</td><td>Nội dung</td><td>Nội dung</td></tr></tbody></table><p><br></p>';
+  insertHtmlAtCursor(html);
+  mcToast('Đã chèn bảng 3×3 — bấm vào từng ô để nhập nội dung.', 'info');
+}
+function clearCoverImg(){
+  document.getElementById('coverUrl').value = '';
+  updateCoverPreview();
+  isPostDirty = true;
+  scheduleSeoCheck();
+}
+
+// ---- Inline Image Inspector ----
+function syncInsSegButtons(){
+  document.querySelectorAll('#insImgSizeGrp button').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-size') === insImgSize);
+  });
+  document.querySelectorAll('#insImgAlignGrp button').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-align') === insImgAlign);
+  });
+}
+function setInsImgSize(sz){ insImgSize = sz; syncInsSegButtons(); }
+function setInsImgAlign(al){ insImgAlign = al; syncInsSegButtons(); }
+function openImgInspectorFor(imgEl){
+  closeLinkInspector();
+  document.querySelectorAll('#editor .mc-fig-selected').forEach(function(el){ el.classList.remove('mc-fig-selected'); });
+  inspectedImg = imgEl;
+  inspectedFig = imgEl.closest('figure');
+  var target = inspectedFig || inspectedImg;
+  target.classList.add('mc-fig-selected');
+  document.getElementById('insImgAlt').value = imgEl.getAttribute('alt') || '';
+  var capEl = inspectedFig ? inspectedFig.querySelector('figcaption') : null;
+  document.getElementById('insImgCaption').value = capEl ? (capEl.textContent || '') : '';
+  insImgSize = 'full';
+  insImgAlign = 'center';
+  if(inspectedFig){
+    if(inspectedFig.classList.contains('mc-fig-sm')) insImgSize = 'sm';
+    else if(inspectedFig.classList.contains('mc-fig-md')) insImgSize = 'md';
+    if(inspectedFig.classList.contains('mc-align-left')) insImgAlign = 'left';
+    else if(inspectedFig.classList.contains('mc-align-right')) insImgAlign = 'right';
+  }
+  syncInsSegButtons();
+  document.getElementById('imgInspector').classList.add('open');
+}
+function closeImgInspector(){
+  document.querySelectorAll('#editor .mc-fig-selected').forEach(function(el){ el.classList.remove('mc-fig-selected'); });
+  inspectedFig = null;
+  inspectedImg = null;
+  var panel = document.getElementById('imgInspector');
+  if(panel) panel.classList.remove('open');
+}
+function applyImgInspector(){
+  if(!inspectedImg) return;
+  var alt = document.getElementById('insImgAlt').value.trim();
+  var cap = document.getElementById('insImgCaption').value.trim();
+  inspectedImg.setAttribute('alt', alt);
+  if(alt) inspectedImg.setAttribute('title', alt);
+  else inspectedImg.removeAttribute('title');
+  var fig = inspectedFig;
+  if(!fig){
+    fig = document.createElement('figure');
+    inspectedImg.parentNode.insertBefore(fig, inspectedImg);
+    fig.appendChild(inspectedImg);
+    inspectedFig = fig;
+  }
+  fig.classList.remove('mc-fig-sm','mc-fig-md','mc-fig-full','mc-align-left','mc-align-center','mc-align-right');
+  fig.classList.add('mc-fig-' + insImgSize, 'mc-align-' + insImgAlign, 'mc-fig-selected');
+  var capEl = fig.querySelector('figcaption');
+  if(cap){
+    if(!capEl){ capEl = document.createElement('figcaption'); fig.appendChild(capEl); }
+    capEl.textContent = cap;
+  } else if(capEl){
+    capEl.parentNode.removeChild(capEl);
+  }
+  isPostDirty = true;
+  scheduleSeoCheck();
+  var msg = document.getElementById('postMsg');
+  msg.style.color = '#15803d';
+  msg.textContent = 'Đã cập nhật thông tin ảnh (Alt, chú thích, kích thước, căn lề).';
+}
+function setInspectedImgAsCover(){
+  if(!inspectedImg) return;
+  var src = inspectedImg.getAttribute('src') || '';
+  if(!src) return;
+  document.getElementById('coverUrl').value = src;
+  document.getElementById('coverAlt').value = document.getElementById('insImgAlt').value.trim() || inspectedImg.getAttribute('alt') || document.getElementById('focusKeyword').value.trim() || document.getElementById('title').value.trim();
+  updateCoverPreview();
+  isPostDirty = true;
+  scheduleSeoCheck();
+  var msg = document.getElementById('postMsg');
+  msg.style.color = '#15803d';
+  msg.textContent = 'Đã đặt ảnh này làm Ảnh đại diện (Featured Image).';
+}
+function triggerReplaceInspectedImg(){
+  if(!inspectedImg) return;
+  document.getElementById('replaceImgInput').click();
+}
+document.getElementById('replaceImgInput').addEventListener('change', async function(e){
+  var file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(!file || !inspectedImg) return;
+  var msg = document.getElementById('postMsg');
+  msg.style.color = '#1e40af'; msg.textContent = 'Đang nén WebP và đổi ảnh...';
+  try {
+    var d = await uploadImageBlobAndGetUrl(file, 1200, 0.82);
+    inspectedImg.setAttribute('src', d.url);
+    isPostDirty = true;
+    scheduleSeoCheck();
+    msg.style.color = '#15803d'; msg.textContent = 'Đã đổi ảnh thành công: ' + d.url;
+  } catch (err) {
+    msg.style.color = '#b91c1c'; msg.textContent = err && err.message ? err.message : 'Lỗi đổi ảnh.';
+  }
+});
+function moveInspectedImg(dir){
+  var target = inspectedFig || inspectedImg;
+  if(!target || !target.parentNode) return;
+  var parent = target.parentNode;
+  if(dir < 0 && target.previousElementSibling){
+    parent.insertBefore(target, target.previousElementSibling);
+  } else if(dir > 0 && target.nextElementSibling){
+    parent.insertBefore(target.nextElementSibling, target);
+  }
+  isPostDirty = true;
+  scheduleSeoCheck();
+}
+async function deleteInspectedImg(){
+  var target = inspectedFig || inspectedImg;
+  if(!target) return;
+  if(!(await mcConfirm('Xóa ảnh khỏi bài', 'Bạn có chắc muốn xóa ảnh này khỏi nội dung bài viết?', 'Xóa ảnh', true))) return;
+  if(target.parentNode) target.parentNode.removeChild(target);
+  closeImgInspector();
+  isPostDirty = true;
+  scheduleSeoCheck();
+  mcToast('Đã xóa ảnh khỏi bài viết.', 'success');
+}
+
+// ---- Inline Link Inspector ----
+function openLinkInspectorFor(aEl){
+  closeImgInspector();
+  inspectedLinkEl = aEl;
+  var href = aEl.getAttribute('href') || '';
+  document.getElementById('insLinkText').value = aEl.textContent || '';
+  document.getElementById('insLinkUrl').value = href;
+  document.getElementById('insLinkBlank').checked = aEl.getAttribute('target') === '_blank';
+  document.getElementById('insLinkOpen').href = href || '#';
+  document.getElementById('linkInspector').classList.add('open');
+}
+function closeLinkInspector(){
+  inspectedLinkEl = null;
+  var panel = document.getElementById('linkInspector');
+  if(panel) panel.classList.remove('open');
+}
+function applyLinkInspector(){
+  if(!inspectedLinkEl) return;
+  var url = normalizeEditorLinkUrl(document.getElementById('insLinkUrl').value);
+  if(!url){ mcToast('Đường dẫn không hợp lệ (chỉ hỗ trợ http://, https://, /..., mailto:, tel:).', 'error'); return; }
+  var text = document.getElementById('insLinkText').value.trim();
+  inspectedLinkEl.setAttribute('href', url);
+  if(text) inspectedLinkEl.textContent = text;
+  if(document.getElementById('insLinkBlank').checked){
+    inspectedLinkEl.setAttribute('target', '_blank');
+    inspectedLinkEl.setAttribute('rel', 'noopener noreferrer');
+  } else {
+    inspectedLinkEl.removeAttribute('target');
+    inspectedLinkEl.removeAttribute('rel');
+  }
+  document.getElementById('insLinkOpen').href = url;
+  isPostDirty = true;
+  scheduleSeoCheck();
+  closeLinkInspector();
+}
+function unlinkInspectedLink(){
+  if(!inspectedLinkEl || !inspectedLinkEl.parentNode) return;
+  var parent = inspectedLinkEl.parentNode;
+  while(inspectedLinkEl.firstChild) parent.insertBefore(inspectedLinkEl.firstChild, inspectedLinkEl);
+  parent.removeChild(inspectedLinkEl);
+  parent.normalize();
+  isPostDirty = true;
+  scheduleSeoCheck();
+  closeLinkInspector();
+}
+
+document.getElementById('editor').addEventListener('click', function(e){
+  var img = e.target.closest('img');
+  if(img && this.contains(img)){
+    e.preventDefault();
+    openImgInspectorFor(img);
+    return;
+  }
+  var a = e.target.closest('a');
+  if(a && this.contains(a)){
+    e.preventDefault();
+    openLinkInspectorFor(a);
+    return;
+  }
+  closeImgInspector();
+  closeLinkInspector();
+});
+
+// ---- Inline Sidebar Media Library (Kho ảnh nhanh) ----
+function syncMpExtLinks(){
+  var q = (document.getElementById('mpQuery').value || document.getElementById('focusKeyword').value || 'dog cat pet care').trim();
+  var enc = encodeURIComponent(q);
+  var slug = q.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pet-care';
+  var gf = document.getElementById('mpExtGFree');
+  var ga = document.getElementById('mpExtGAll');
+  var px = document.getElementById('mpExtPexels');
+  var un = document.getElementById('mpExtUnsplash');
+  if(gf) gf.href = 'https://www.google.com/search?tbm=isch&tbs=sur:cl&q=' + enc;
+  if(ga) ga.href = 'https://www.google.com/search?tbm=isch&q=' + enc;
+  if(px) px.href = 'https://www.pexels.com/search/' + enc + '/';
+  if(un) un.href = 'https://unsplash.com/s/photos/' + encodeURIComponent(slug);
+}
+function switchMediaTab(tab){
+  mpActiveTab = tab;
+  document.getElementById('mpTabFree').classList.toggle('active', tab === 'free');
+  document.getElementById('mpTabUploaded').classList.toggle('active', tab === 'uploaded');
+  document.getElementById('mpTabProd').classList.toggle('active', tab === 'prod');
+  document.getElementById('mpSearchWrap').style.display = tab === 'uploaded' ? 'none' : 'block';
+  if(tab === 'uploaded') loadUploadedMediaPanel();
+  else if(tab === 'prod') loadProductMediaPanel();
+  else {
+    var st = document.getElementById('mpStatus');
+    if(!document.getElementById('mpGrid').children.length) st.textContent = 'Nhập từ khóa tiếng Anh (vd: cat litter) rồi bấm Tìm.';
+  }
+}
+function renderMpCard(previewUrl, labelText, targetUrl, needImport, mediaKey, canDelete){
+  var card = document.createElement('div'); card.className = 'mp-card';
+  var img = document.createElement('img'); img.src = previewUrl; img.alt = labelText || ''; img.loading = 'lazy';
+  var cap = document.createElement('div'); cap.className = 'mp-cap'; cap.textContent = labelText || 'Ảnh';
+  var acts = document.createElement('div'); acts.className = 'mp-acts';
+  var bCov = document.createElement('button'); bCov.type = 'button'; bCov.textContent = 'Bìa';
+  bCov.onclick = async function(){
+    var finalUrl = targetUrl;
+    if(needImport){
+      bCov.disabled = true; bCov.textContent = '...';
+      finalUrl = await importPexelsToMedia(targetUrl);
+      bCov.disabled = false; bCov.textContent = 'Bìa';
+      if(!finalUrl){ document.getElementById('mpStatus').textContent = 'Không lưu được ảnh này — thử ảnh khác nhé.'; return; }
+    }
+    var alt = document.getElementById('focusKeyword').value.trim() || labelText || document.getElementById('title').value.trim();
+    document.getElementById('coverUrl').value = finalUrl;
+    document.getElementById('coverAlt').value = alt;
+    updateCoverPreview();
+    isPostDirty = true;
+    scheduleSeoCheck();
+    document.querySelectorAll('.mp-acts button.is-cover').forEach(function(b){ b.classList.remove('is-cover'); });
+    bCov.classList.add('is-cover');
+    document.getElementById('mpStatus').textContent = 'Đã đặt làm Ảnh đại diện!';
+  };
+  var bIns = document.createElement('button'); bIns.type = 'button'; bIns.textContent = '+ Chèn';
+  bIns.onclick = async function(){
+    if(htmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi chèn ảnh nhanh.', 'warn'); return; }
+    var finalUrl = targetUrl;
+    if(needImport){
+      bIns.disabled = true; bIns.textContent = '...';
+      finalUrl = await importPexelsToMedia(targetUrl);
+      bIns.disabled = false; bIns.textContent = '+ Chèn';
+      if(!finalUrl){ document.getElementById('mpStatus').textContent = 'Không lưu được ảnh này — thử ảnh khác nhé.'; return; }
+    }
+    var alt = document.getElementById('focusKeyword').value.trim() || labelText || 'MasterCare For Pet';
+    saveEditorSelection();
+    insertFigureAtCursor(finalUrl, alt, labelText || alt, 'md', 'center', true);
+    bIns.classList.add('is-ins');
+    document.getElementById('mpStatus').textContent = 'Đã chèn ảnh vào bài! Sửa Alt/chú thích ngay khung bên dưới bài.';
+  };
+  acts.append(bCov, bIns);
+  if(mediaKey && canDelete){
+    var bDel = document.createElement('button');
+    bDel.type = 'button';
+    bDel.textContent = 'Xóa';
+    bDel.style.cssText = 'flex:0 0 auto;padding:3px 6px;color:#b91c1c;border-color:#fecaca;background:#fef2f2;';
+    bDel.title = 'Xóa vĩnh viễn ảnh đã tải lên';
+    bDel.onclick = async function(){
+      var ok = await mcConfirm('Xóa ảnh đã tải lên', 'Xóa vĩnh viễn ảnh "' + (labelText || mediaKey) + '" khỏi máy chủ? (Hệ thống sẽ chặn nếu ảnh đang dùng trong bài viết hoặc sản phẩm.)', 'Xóa ảnh', true);
+      if(!ok) return;
+      bDel.disabled = true; bDel.textContent = '...';
+      try {
+        var r = await fetch('/api/media/' + mediaKey, { method: 'DELETE' });
+        var d = await r.json().catch(function(){ return {}; });
+        if(!r.ok){
+          mcToast(d.error || 'Không xóa được ảnh (HTTP ' + r.status + ').', 'error');
+          bDel.disabled = false; bDel.textContent = 'Xóa';
+          return;
+        }
+        if(document.getElementById('coverUrl').value.trim() === targetUrl){
+          clearCoverImg();
+        }
+        mcToast('Đã xóa ảnh khỏi máy chủ.', 'success');
+        loadUploadedMediaPanel();
+      } catch (e) {
+        mcToast('Lỗi kết nối khi xóa ảnh.', 'error');
+        bDel.disabled = false; bDel.textContent = 'Xóa';
+      }
+    };
+    acts.appendChild(bDel);
+  }
+  card.append(img, cap, acts);
+  return card;
+}
+async function searchMediaPanel(){
+  if(mpActiveTab === 'prod'){ loadProductMediaPanel(); return; }
+  var q = (document.getElementById('mpQuery').value || document.getElementById('focusKeyword').value || 'cute dog cat pet care').trim();
+  syncMpExtLinks();
+  var st = document.getElementById('mpStatus');
+  var grid = document.getElementById('mpGrid');
+  grid.innerHTML = '';
+  st.textContent = 'Đang tìm ảnh miễn phí cho "' + q + '"...';
+  try {
+    var r = await fetch('/api/ai/search-images', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ query: q })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    if(!r.ok || !d.ok){ st.textContent = d.error || 'Lỗi tìm ảnh.'; return; }
+    var imgs = d.images || [];
+    var src = d.source === 'pexels' ? 'Pexels' : 'Openverse (0 key)';
+    st.textContent = imgs.length ? ('Tìm thấy ' + imgs.length + ' ảnh ' + src + ':') : 'Không thấy ảnh phù hợp, thử từ khóa tiếng Anh khác.';
+    imgs.forEach(function(im){ grid.appendChild(renderMpCard(im.thumb_url, im.alt, im.download_url, true)); });
+  } catch (e) { st.textContent = 'Lỗi kết nối tìm ảnh.'; }
+}
+async function loadUploadedMediaPanel(){
+  var st = document.getElementById('mpStatus');
+  var grid = document.getElementById('mpGrid');
+  grid.innerHTML = '';
+  st.textContent = 'Đang tải danh sách ảnh đã upload...';
+  try {
+    var r = await fetch('/api/media');
+    var items = await r.json().catch(function(){ return []; });
+    if(!r.ok || !Array.isArray(items)){ st.textContent = 'Không tải được ảnh đã upload.'; return; }
+    st.textContent = items.length ? ('Có ' + items.length + ' ảnh gần đây trên máy chủ:') : 'Chưa có ảnh nào được tải lên. Kéo thả ảnh vào ô phía trên nhé!';
+    items.forEach(function(it){
+      var label = String(it.key || '').split('/').pop() || 'Ảnh đã tải';
+      grid.appendChild(renderMpCard(it.url, label, it.url, false, it.key, it.can_delete !== false));
+    });
+  } catch (e) { st.textContent = 'Lỗi kết nối /api/media.'; }
+}
+async function loadProductMediaPanel(){
+  var st = document.getElementById('mpStatus');
+  var grid = document.getElementById('mpGrid');
+  grid.innerHTML = '';
+  st.textContent = 'Đang lấy ảnh sản phẩm MasterCare...';
+  try {
+    var q = (document.getElementById('mpQuery').value || document.getElementById('focusKeyword').value || document.getElementById('title').value || '').trim();
+    var r = await fetch('/api/ai/match-links', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ query: q, category: document.getElementById('category').value || '' })
+    });
+    var d = await r.json().catch(function(){ return {}; });
+    var prods = (d.products || []).filter(function(p){ return p.image_url; });
+    st.textContent = prods.length ? ('Gợi ý ' + prods.length + ' ảnh sản phẩm liên quan:') : 'Không thấy ảnh SP phù hợp.';
+    prods.forEach(function(p){
+      var u = p.image_url.startsWith('http') || p.image_url.startsWith('/') ? p.image_url : '/' + p.image_url;
+      grid.appendChild(renderMpCard(u, p.title, u, false));
+    });
+  } catch (e) { st.textContent = 'Lỗi tải ảnh sản phẩm.'; }
+}
+async function handleMediaPanelFiles(files){
+  var list = Array.prototype.slice.call(files || []);
+  if(!list.length) return;
+  var st = document.getElementById('mpStatus');
+  for(var i = 0; i < list.length; i++){
+    var f = list[i];
+    if(!f.type || f.type.indexOf('image/') !== 0) continue;
+    st.textContent = 'Đang nén WebP & tải lên (' + (i + 1) + '/' + list.length + ')...';
+    try {
+      var d = await uploadImageBlobAndGetUrl(f, 1200, 0.82);
+      st.textContent = 'Đã tải lên: ' + d.url;
+    } catch (err) {
+      st.textContent = err && err.message ? err.message : 'Lỗi tải ảnh.';
+    }
+  }
+  switchMediaTab('uploaded');
+}
+document.getElementById('mpFileInput').addEventListener('change', function(e){
+  handleMediaPanelFiles(e.target.files);
+  e.target.value = '';
+});
+var mpDrop = document.getElementById('mpDropZone');
+if(mpDrop){
+  mpDrop.addEventListener('dragover', function(e){ e.preventDefault(); mpDrop.classList.add('dragover'); });
+  mpDrop.addEventListener('dragleave', function(){ mpDrop.classList.remove('dragover'); });
+  mpDrop.addEventListener('drop', function(e){
+    e.preventDefault(); mpDrop.classList.remove('dragover');
+    if(e.dataTransfer && e.dataTransfer.files) handleMediaPanelFiles(e.dataTransfer.files);
+  });
+}
+
+// ---- Local Draft Auto-save (localStorage) ----
+function scheduleLocalDraftSave(){
+  if(localDraftTimer) clearTimeout(localDraftTimer);
+  localDraftTimer = setTimeout(saveLocalDraftNow, 1500);
+}
+function saveLocalDraftNow(){
+  if(editingId) return; // Don't overwrite new-post draft while editing existing DB post
+  var title = document.getElementById('title').value.trim();
+  var html = getCleanEditorHtml();
+  if(!title && !stripHtmlToText(html)) return;
+  try {
+    var now = new Date();
+    var hhmm = String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+    var payload = {
+      title: document.getElementById('title').value,
+      slug: document.getElementById('slug').value,
+      category: document.getElementById('category').value,
+      focus_keyword: document.getElementById('focusKeyword').value,
+      seo_title: document.getElementById('seoTitle').value,
+      meta_description: document.getElementById('metaDesc').value,
+      cover_image_url: document.getElementById('coverUrl').value,
+      cover_image_alt: document.getElementById('coverAlt').value,
+      content_html: html,
+      saved_at: hhmm
+    };
+    localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(payload));
+    var st = document.getElementById('localDraftStatus');
+    if(st) st.textContent = 'Đã tự lưu nháp máy lúc ' + hhmm;
+  } catch (e) {}
+}
+function clearLocalDraft(){
+  try { localStorage.removeItem(LOCAL_DRAFT_KEY); } catch (e) {}
+  var st = document.getElementById('localDraftStatus');
+  if(st) st.textContent = '';
+  var rb = document.getElementById('draftRestoreBanner');
+  if(rb) rb.style.display = 'none';
+}
+function checkLocalDraftRestore(){
+  try {
+    var raw = localStorage.getItem(LOCAL_DRAFT_KEY);
+    if(!raw) return;
+    var d = JSON.parse(raw);
+    if(!d || (!d.title && !d.content_html)) return;
+    var rb = document.getElementById('draftRestoreBanner');
+    if(!rb) return;
+    rb.innerHTML = '';
+    var txt = document.createElement('span');
+    txt.textContent = 'Tìm thấy bản nháp chưa đăng lưu tạm trên máy lúc ' + (d.saved_at || '--:--') + ': "' + String(d.title || 'Chưa tiêu đề').slice(0, 50) + '"';
+    var acts = document.createElement('span');
+    acts.style.cssText = 'display:flex;gap:6px;';
+    var bRes = document.createElement('button');
+    bRes.type = 'button'; bRes.className = 'btn btn-primary'; bRes.style.cssText = 'padding:4px 10px;font-size:11.5px;';
+    bRes.textContent = 'Khôi phục';
+    bRes.onclick = function(){
+      document.getElementById('title').value = d.title || '';
+      document.getElementById('slug').value = d.slug || '';
+      slugManuallyEdited = Boolean(d.slug);
+      document.getElementById('focusKeyword').value = d.focus_keyword || '';
+      document.getElementById('seoTitle').value = d.seo_title || '';
+      document.getElementById('metaDesc').value = d.meta_description || '';
+      document.getElementById('coverUrl').value = d.cover_image_url || '';
+      document.getElementById('coverAlt').value = d.cover_image_alt || '';
+      if(d.category){ ensureSelectOption(document.getElementById('category'), d.category, d.category); document.getElementById('category').value = d.category; }
+      document.getElementById('editor').innerHTML = d.content_html || '';
+      updateCoverPreview();
+      isPostDirty = true;
+      rb.style.display = 'none';
+      runLiveSeoCheck();
+    };
+    var bDel = document.createElement('button');
+    bDel.type = 'button'; bDel.className = 'btn btn-outline'; bDel.style.cssText = 'padding:4px 9px;font-size:11.5px;';
+    bDel.textContent = 'Bỏ bản nháp';
+    bDel.onclick = clearLocalDraft;
+    acts.append(bRes, bDel);
+    rb.append(txt, acts);
+    rb.style.display = 'flex';
+  } catch (e) {}
+}
+checkLocalDraftRestore();
 </script>
 </body></html>`;
 }
 
-function postPage(post, origin, isPreview = false) {
+function postPage(post, origin, isPreview = false, postCatHubMap = null) {
   const safeTitle = escapeHtml(post.title);
   const seoTitle = (post.seo_title || "").trim() || post.title;
   const safeSeoTitle = escapeHtml(seoTitle);
@@ -1621,6 +4197,7 @@ function postPage(post, origin, isPreview = false) {
     title: post.title,
     seo_title: post.seo_title,
     slug: post.slug,
+    permalink: postPublicPath(post.slug),
     meta_description: post.meta_description,
     focus_keyword: post.focus_keyword,
     content_html: safeBody,
@@ -1629,18 +4206,18 @@ function postPage(post, origin, isPreview = false) {
   });
   const metaDesc = seoEval.effective_excerpt || post.title;
   const safeMetaDesc = escapeHtml(metaDesc);
-  const rawCoverUrl = (post.cover_image_url || "").trim();
-  const coverUrl = rawCoverUrl ? sanitizeUrl(rawCoverUrl.startsWith("http") || rawCoverUrl.startsWith("/") ? rawCoverUrl : "/" + rawCoverUrl) : "";
+  const coverUrl = normalizeSafeCoverUrl(post.cover_image_url) || "";
   const absCover = coverUrl
     ? (coverUrl.startsWith("http") ? coverUrl : `${origin}${coverUrl}`)
     : `${origin}/assets/images/banner-website-2.jpg`;
   const safeOgImg = escapeHtml(absCover);
   const coverAlt = escapeHtml((post.cover_image_alt || "").trim() || post.title);
 
-  const catHubMap = {
+  const defaultHubMap = {
     "Kiến thức về thú cưng": "/kien-thuc-ve-thu-cung.html",
     "Bí quyết chăm sóc": "/bi-quyet-cham-soc.html",
   };
+  const catHubMap = postCatHubMap || defaultHubMap;
   const catHref = catHubMap[post.category] || "/tin-tuc.html";
 
   const ldArticle = {
@@ -1706,7 +4283,7 @@ function postPage(post, origin, isPreview = false) {
     <span>/</span>
     <a href="/tin-tuc.html">Tin tức</a>
     <span>/</span>
-    <a href="${catHref}">${safeCat}</a>
+    <a href="${escapeHtml(catHref)}">${safeCat}</a>
   </nav>
   <span class="mc-cat-tag mc-cat-cms">${safeCat}</span>
   <h1 class="mc-article-title">${safeTitle}</h1>
@@ -1720,13 +4297,87 @@ function postPage(post, origin, isPreview = false) {
   return head + article + POST_SHELL_SUFFIX;
 }
 
+const DEFAULT_PRODUCT_CAT_ROWS = [
+  { id: null, type: "product", slug: "sua-tam-nuoc-hoa", name: "Sữa tắm & Nước hoa", icon: "🧴", sort_order: 1, status: "active" },
+  { id: null, type: "product", slug: "ve-ran-tai-mat", name: "Ve rận & Tai Mắt", icon: "🛡️", sort_order: 2, status: "active" },
+  { id: null, type: "product", slug: "hat-dinh-duong", name: "Hạt & Dinh dưỡng", icon: "🥣", sort_order: 3, status: "active" },
+  { id: null, type: "product", slug: "banh-thuong-say-kho", name: "Bánh thưởng & Sấy khô", icon: "🥩", sort_order: 4, status: "active" },
+  { id: null, type: "product", slug: "phu-kien", name: "Phụ kiện", icon: "🐾", sort_order: 5, status: "active" },
+];
+
+const DEFAULT_POST_CAT_ROWS = [
+  { id: null, type: "post", slug: "tin-tuc", name: "Tin tức", icon: "", sort_order: 1, status: "active" },
+  { id: null, type: "post", slug: "kien-thuc-ve-thu-cung", name: "Kiến thức về thú cưng", icon: "", sort_order: 2, status: "active" },
+  { id: null, type: "post", slug: "bi-quyet-cham-soc", name: "Bí quyết chăm sóc", icon: "", sort_order: 3, status: "active" },
+];
+
+async function loadCategoriesFromDb(env, type = null, includeHidden = false) {
+  try {
+    const whereParts = [];
+    const binds = [];
+    if (type === "product" || type === "post") {
+      whereParts.push("type = ?");
+      binds.push(type);
+    }
+    if (!includeHidden) whereParts.push("status = 'active'");
+    const whereSql = whereParts.length ? "WHERE " + whereParts.join(" AND ") : "";
+    const stmt = env.DB.prepare(
+      `SELECT id, type, slug, name, icon, sort_order, status, created_at, updated_at
+       FROM categories ${whereSql} ORDER BY type ASC, sort_order ASC, id ASC`
+    );
+    const res = binds.length ? await stmt.bind(...binds).all() : await stmt.all();
+    const rows = res.results || [];
+    if (rows.length > 0) return rows;
+  } catch (_) {}
+  const defaults = type === "product"
+    ? DEFAULT_PRODUCT_CAT_ROWS
+    : type === "post"
+      ? DEFAULT_POST_CAT_ROWS
+      : DEFAULT_PRODUCT_CAT_ROWS.concat(DEFAULT_POST_CAT_ROWS);
+  return defaults.slice();
+}
+
+async function getProductCatMap(env) {
+  const map = { ...PRODUCT_CATEGORIES };
+  const rows = await loadCategoriesFromDb(env, "product", true);
+  for (const r of rows) {
+    if (r.slug && r.name) map[r.slug] = r.name;
+  }
+  return map;
+}
+
+async function getPostCatHubMap(env) {
+  const map = {
+    "Tin tức": "/tin-tuc.html",
+    "Kiến thức về thú cưng": "/kien-thuc-ve-thu-cung.html",
+    "Bí quyết chăm sóc": "/bi-quyet-cham-soc.html",
+  };
+  const rows = await loadCategoriesFromDb(env, "post", true);
+  for (const r of rows) {
+    if (r.name && !map[r.name]) {
+      map[r.name] = `/tin-tuc.html?cat=${encodeURIComponent(r.slug)}`;
+    }
+  }
+  return map;
+}
+
 const JSON_MUTATION_PATHS = new Set([
   "/api/login",
   "/api/posts",
   "/api/products",
+  "/api/categories",
   "/api/upload",
+  "/api/ai/extract-url",
+  "/api/ai/match-links",
+  "/api/ai/build-prompt",
+  "/api/ai/parse-json",
+  "/api/ai/generate",
+  "/api/ai/search-images",
+  "/api/ai/import-image",
   "/api/users",
   "/api/change-password",
+  "/api/me/gemini-key",
+  "/api/me/gemini-key/test",
   "/api/leads",
   "/api/track",
 ]);
@@ -1734,7 +4385,7 @@ const JSON_MUTATION_PATHS = new Set([
 function requiresJsonContentType(path, method) {
   if (method !== "POST" && method !== "PUT") return false;
   if (JSON_MUTATION_PATHS.has(path)) return true;
-  if (/^\/api\/(?:posts|products)\/\d+$/.test(path)) return true;
+  if (/^\/api\/(?:posts|products|categories|users)\/\d+$/.test(path)) return true;
   return false;
 }
 
@@ -1837,7 +4488,8 @@ async function handleRequest(req, env, url, path) {
         created_at: "Xem trước (Nháp)",
         status: "draft",
       };
-      return new Response(postPage(post, url.origin, true), {
+      const catHubMap = await getPostCatHubMap(env);
+      return new Response(postPage(post, url.origin, true, catHubMap), {
         headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
       });
     }
@@ -1863,14 +4515,18 @@ async function handleRequest(req, env, url, path) {
       const whereSql = whereParts.length ? "WHERE " + whereParts.join(" AND ") : "";
       const sql = `SELECT p.id, p.slug, p.title, p.category, p.status, p.author_id, p.cover_image_url, p.cover_image_alt,
                           p.focus_keyword, p.seo_title, p.meta_description, p.seo_score, p.readability_status,
-                          substr(p.content_html, 1, 600) as content_preview,
+                          substr(p.content_html, 1, 1500) as content_preview,
                           p.created_at, p.updated_at, COALESCE(u.display_name, 'MasterCare For Pet') as author_name
                    FROM posts p LEFT JOIN users u ON u.id = p.author_id
                    ${whereSql}
                    ORDER BY p.created_at DESC, p.id DESC LIMIT 200`;
       const stmt = env.DB.prepare(sql);
       const rows = binds.length ? await stmt.bind(...binds).all() : await stmt.all();
-      return json(rows.results);
+      const cleaned = (rows.results || []).map((r) => ({
+        ...r,
+        content_preview: buildCleanContentPreview(r.content_preview),
+      }));
+      return json(cleaned);
     }
 
     if (path === "/api/posts" && req.method === "POST") {
@@ -1878,23 +4534,30 @@ async function handleRequest(req, env, url, path) {
       if (!user) return json({ error: "Chua dang nhap" }, 401);
       const body = await readJsonBody(req);
       if (!body) return json({ error: "Du lieu khong hop le" }, 400);
-      const title = (body.title || "").trim();
+      const title = String(body.title || "").trim().slice(0, 200);
       const content_html = sanitizeHtml(body.content_html || "");
-      const category = (body.category || "Tin tức").trim();
+      const requestedCategory = String(body.category || "Tin tức").trim().slice(0, 80);
+      const postCats = await loadCategoriesFromDb(env, "post", true);
+      const validCat = postCats.find((c) => c.name === requestedCategory);
+      if (!validCat) return json({ error: "Chuyên mục bài viết không hợp lệ" }, 400);
+      const category = validCat.name;
       const status = body.status === "draft" ? "draft" : "published";
       const focus_keyword = String(body.focus_keyword || "").trim().slice(0, 120);
       const seo_title = String(body.seo_title || "").trim().slice(0, 120);
       const meta_description = String(body.meta_description || "").trim().slice(0, 300);
-      const rawCover = String(body.cover_image_url || "").trim().slice(0, 300);
-      const cover_image_url = rawCover ? (sanitizeUrl(rawCover.startsWith("http") || rawCover.startsWith("/") ? rawCover : "/" + rawCover) || null) : null;
+      const cover_image_url = normalizeSafeCoverUrl(body.cover_image_url);
       const cover_image_alt = String(body.cover_image_alt || "").trim().slice(0, 180);
-      if (!title) return json({ error: "Thieu tieu de" }, 400);
+      if (!title) return json({ error: "Thiếu tiêu đề bài viết" }, 400);
+      if (status === "published" && !stripHtmlToText(content_html)) {
+        return json({ error: "Vui lòng nhập nội dung bài viết trước khi đăng công khai (hoặc bấm Lưu nháp)." }, 400);
+      }
       let slug = slugifyVi(body.slug || title);
       const exists = await env.DB.prepare("SELECT id FROM posts WHERE slug = ?").bind(slug).first();
       if (exists) slug = slug + "-" + Date.now().toString(36);
       const seoEval = analyzePostSeo({
         title,
         slug,
+        permalink: postPublicPath(slug),
         seo_title,
         meta_description,
         focus_keyword,
@@ -1950,29 +4613,43 @@ async function handleRequest(req, env, url, path) {
       const user = await getSessionUser(req, env);
       if (!user) return json({ error: "Chua dang nhap" }, 401);
       const postId = Number(postIdMatch[1]);
-      const post = await env.DB.prepare("SELECT author_id, slug, status FROM posts WHERE id = ?").bind(postId).first();
+      const post = await env.DB.prepare("SELECT author_id, slug, status, category FROM posts WHERE id = ?").bind(postId).first();
       if (!post) return json({ error: "Khong tim thay" }, 404);
       if (user.role !== "admin" && post.status !== "published" && post.author_id !== user.id) {
         return json({ error: "Khong co quyen" }, 403);
       }
       const body = await readJsonBody(req);
       if (!body) return json({ error: "Du lieu khong hop le" }, 400);
-      const title = (body.title || "").trim();
+      const title = String(body.title || "").trim().slice(0, 200);
       const content_html = sanitizeHtml(body.content_html || "");
-      const category = (body.category || "Tin tức").trim();
+      const requestedCategory = String(body.category || post.category || "Tin tức").trim().slice(0, 80);
+      const postCats = await loadCategoriesFromDb(env, "post", true);
+      const validCat = postCats.find((c) => c.name === requestedCategory);
+      const category = validCat ? validCat.name : requestedCategory === post.category ? post.category : null;
+      if (!category) return json({ error: "Chuyên mục bài viết không hợp lệ" }, 400);
       const nextStatus = body.status === "draft" ? "draft" : body.status === "published" ? "published" : post.status || "published";
       const focus_keyword = String(body.focus_keyword || "").trim().slice(0, 120);
       const seo_title = String(body.seo_title || "").trim().slice(0, 120);
       const meta_description = String(body.meta_description || "").trim().slice(0, 300);
-      const rawCover = String(body.cover_image_url || "").trim().slice(0, 300);
-      const cover_image_url = rawCover ? (sanitizeUrl(rawCover.startsWith("http") || rawCover.startsWith("/") ? rawCover : "/" + rawCover) || null) : null;
+      const cover_image_url = normalizeSafeCoverUrl(body.cover_image_url);
       const cover_image_alt = String(body.cover_image_alt || "").trim().slice(0, 180);
-      if (!title) return json({ error: "Thieu tieu de" }, 400);
+      if (!title) return json({ error: "Thiếu tiêu đề bài viết" }, 400);
+      if (nextStatus === "published" && !stripHtmlToText(content_html)) {
+        return json({ error: "Vui lòng nhập nội dung bài viết trước khi đăng công khai (hoặc bấm Lưu nháp)." }, 400);
+      }
       let nextSlug = post.slug;
       const requestedSlug = String(body.slug || "").trim();
       if (requestedSlug) {
         const cleanSlug = slugifyVi(requestedSlug);
         if (cleanSlug !== post.slug) {
+          if (LEGACY_POST_SLUG_SET.has(post.slug)) {
+            if (user.role !== "admin") {
+              return json({ error: "Không được đổi slug của bài viết cũ (/posts/*.html) để bảo vệ SEO." }, 403);
+            }
+            if (body.unlock_legacy_slug !== true) {
+              return json({ error: "Slug bài viết cũ đang được khóa để bảo vệ SEO. Admin cần bấm Mở khóa slug trước khi đổi." }, 400);
+            }
+          }
           const dup = await env.DB.prepare("SELECT id FROM posts WHERE slug = ? AND id != ?").bind(cleanSlug, postId).first();
           nextSlug = dup ? cleanSlug + "-" + Date.now().toString(36) : cleanSlug;
         }
@@ -1980,6 +4657,7 @@ async function handleRequest(req, env, url, path) {
       const seoEval = analyzePostSeo({
         title,
         slug: nextSlug,
+        permalink: postPublicPath(nextSlug),
         seo_title,
         meta_description,
         focus_keyword,
@@ -2021,13 +4699,42 @@ async function handleRequest(req, env, url, path) {
       const user = await getSessionUser(req, env);
       if (!user) return json({ error: "Chua dang nhap" }, 401);
       const postId = Number(postPubMatch[1]);
-      const post = await env.DB.prepare("SELECT author_id, slug FROM posts WHERE id = ?").bind(postId).first();
+      const post = await env.DB.prepare(
+        `SELECT author_id, slug, status, title, content_html, focus_keyword, seo_title, meta_description, cover_image_url, cover_image_alt
+         FROM posts WHERE id = ?`
+      )
+        .bind(postId)
+        .first();
       if (!post) return json({ error: "Khong tim thay" }, 404);
       if (user.role !== "admin" && post.author_id !== user.id) return json({ error: "Khong co quyen" }, 403);
-      await env.DB.prepare("UPDATE posts SET status = 'published', updated_at = datetime('now') WHERE id = ?")
-        .bind(postId)
+      const safeContent = sanitizeHtml(post.content_html || "");
+      if (!stripHtmlToText(safeContent)) {
+        return json({ error: "Bài viết chưa có nội dung. Hãy bấm Sửa và thêm nội dung trước khi xuất bản." }, 400);
+      }
+      const seoEval = analyzePostSeo({
+        title: post.title,
+        slug: post.slug,
+        permalink: postPublicPath(post.slug),
+        seo_title: post.seo_title,
+        meta_description: post.meta_description,
+        focus_keyword: post.focus_keyword,
+        content_html: safeContent,
+        cover_image_url: post.cover_image_url,
+        cover_image_alt: post.cover_image_alt,
+      });
+      await env.DB.prepare(
+        "UPDATE posts SET status = 'published', seo_score = ?, readability_status = ?, updated_at = datetime('now') WHERE id = ?"
+      )
+        .bind(seoEval.seo_score, seoEval.readability_status, postId)
         .run();
-      return json({ ok: true, id: postId, slug: post.slug, status: "published" });
+      return json({
+        ok: true,
+        id: postId,
+        slug: post.slug,
+        status: "published",
+        seo_score: seoEval.seo_score,
+        readability_status: seoEval.readability_status,
+      });
     }
 
     if (postIdMatch && req.method === "DELETE") {
@@ -2041,7 +4748,374 @@ async function handleRequest(req, env, url, path) {
       return json({ ok: true });
     }
 
+    // ---- API: Per-user Google Gemini API key (AES-GCM encrypted in D1) ----
+    if (path === "/api/me/gemini-key" && req.method === "GET") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const row = await env.DB.prepare(
+        "SELECT gemini_api_key_enc, gemini_key_mask, gemini_model, gemini_key_updated_at FROM users WHERE id = ?"
+      ).bind(user.id).first();
+      const hasKey = Boolean(row && row.gemini_api_key_enc);
+      const savedModel = String((row && row.gemini_model) || "").trim();
+      const effectiveModel = savedModel || String(env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
+      return json({
+        ok: true,
+        has_key: hasKey,
+        key_mask: hasKey ? String(row.gemini_key_mask || "***") : "",
+        model: savedModel,
+        effective_model: effectiveModel,
+        updated_at: hasKey ? (row.gemini_key_updated_at || "") : "",
+        secret_configured: Boolean(String(env.USER_KEY_SECRET || "").trim()),
+        server_gemini_ready: Boolean(String(env.GEMINI_API_KEY || "").trim()),
+        allowed_models: GEMINI_MODEL_OPTIONS,
+      });
+    }
+
+    if (path === "/api/me/gemini-key" && req.method === "PUT") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
+      const rawModel = typeof body.model === "string" ? body.model.trim() : "";
+      const model = rawModel || String(env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
+      if (!isValidGeminiModelId(model)) {
+        return json({ error: "Tên model Gemini không hợp lệ." }, 400);
+      }
+      const existing = await env.DB.prepare(
+        "SELECT gemini_api_key_enc, gemini_key_mask FROM users WHERE id = ?"
+      ).bind(user.id).first();
+      if (rawKey) {
+        if (rawKey.length < 10 || rawKey.length > 256 || /\s/.test(rawKey)) {
+          return json({ error: "Google API Key không hợp lệ (10–256 ký tự, không chứa khoảng trắng)." }, 400);
+        }
+        const secret = String(env.USER_KEY_SECRET || "").trim();
+        if (!secret) {
+          return json({ error: "Server chưa cấu hình khóa mã hóa USER_KEY_SECRET. Hãy nhờ Admin đặt Worker Secret trước khi lưu key." }, 500);
+        }
+        const enc = await encryptSecretValue(rawKey, secret);
+        const mask = maskApiKey(rawKey);
+        await env.DB.prepare(
+          "UPDATE users SET gemini_api_key_enc = ?, gemini_key_mask = ?, gemini_model = ?, gemini_key_updated_at = datetime('now') WHERE id = ?"
+        ).bind(enc, mask, model, user.id).run();
+        return json({ ok: true, has_key: true, key_mask: mask, model, effective_model: model });
+      }
+      if (!existing || !existing.gemini_api_key_enc) {
+        return json({ error: "Vui lòng nhập Google Gemini API Key (bắt đầu bằng AIza...) để lưu." }, 400);
+      }
+      await env.DB.prepare("UPDATE users SET gemini_model = ? WHERE id = ?").bind(model, user.id).run();
+      return json({
+        ok: true,
+        has_key: true,
+        key_mask: String(existing.gemini_key_mask || "***"),
+        model,
+        effective_model: model,
+      });
+    }
+
+    if (path === "/api/me/gemini-key" && req.method === "DELETE") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      await env.DB.prepare(
+        "UPDATE users SET gemini_api_key_enc = NULL, gemini_key_mask = '', gemini_model = '', gemini_key_updated_at = NULL WHERE id = ?"
+      ).bind(user.id).run();
+      return json({ ok: true });
+    }
+
+    if (path === "/api/me/gemini-key/test" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const rawInputKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
+      if (rawInputKey && (rawInputKey.length < 10 || rawInputKey.length > 256 || /\s/.test(rawInputKey))) {
+        return json({ ok: false, error: "Google API Key không hợp lệ (10–256 ký tự, không chứa khoảng trắng)." }, 400);
+      }
+      const row = await env.DB.prepare(
+        "SELECT gemini_api_key_enc, gemini_model FROM users WHERE id = ?"
+      ).bind(user.id).first();
+      let keyToTest = rawInputKey;
+      let keySource = rawInputKey ? "input" : "none";
+      if (!keyToTest && row && row.gemini_api_key_enc) {
+        const secret = String(env.USER_KEY_SECRET || "").trim();
+        if (!secret) {
+          return json({ ok: false, error: "Server chưa cấu hình khóa mã hóa USER_KEY_SECRET." }, 500);
+        }
+        try {
+          keyToTest = await decryptSecretValue(row.gemini_api_key_enc, secret);
+          keySource = "user";
+        } catch (_) {
+          return json({ ok: false, error: "Không giải mã được API Key đã lưu. Vui lòng nhập lại và lưu key mới." }, 400);
+        }
+      }
+      if (!keyToTest && String(env.GEMINI_API_KEY || "").trim()) {
+        keyToTest = String(env.GEMINI_API_KEY).trim();
+        keySource = "server";
+      }
+      if (!keyToTest) {
+        return json({ ok: false, error: "Chưa có Google API Key để kiểm tra. Hãy dán key vào ô trên trước." }, 400);
+      }
+      const requestedModel = typeof body.model === "string" && body.model.trim()
+        ? body.model.trim()
+        : String((row && row.gemini_model) || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
+      try {
+        const result = await testGeminiKeyAndModel(keyToTest, requestedModel);
+        return json({ ...result, key_source: keySource });
+      } catch (err) {
+        return json({
+          ok: false,
+          valid: false,
+          model: requestedModel,
+          key_source: keySource,
+          status: (err && err.status) || 400,
+          available_models: (err && Array.isArray(err.available_models)) ? err.available_models : [],
+          error: err && err.message ? err.message : "Kiểm tra Google API Key thất bại.",
+        }, 400);
+      }
+    }
+
     // ---- API: Media upload (R2 first, D1 fallback) ----
+    if (path === "/api/ai/status" && req.method === "GET") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const rl = await checkRateLimit(env, `ai:gen:${user.id}:${dayKey}`, AI_DAILY_GEN_LIMIT);
+      const used = Number(rl.count || 0);
+      const uRow = await env.DB.prepare(
+        "SELECT gemini_api_key_enc, gemini_key_mask, gemini_model FROM users WHERE id = ?"
+      ).bind(user.id).first();
+      const userHasKey = Boolean(uRow && uRow.gemini_api_key_enc);
+      const serverReady = Boolean(String(env.GEMINI_API_KEY || "").trim());
+      const effectiveModel = String((uRow && uRow.gemini_model) || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
+      return json({
+        gemini_ready: Boolean(userHasKey || serverReady),
+        gemini_source: userHasKey ? "user" : (serverReady ? "server" : "none"),
+        user_gemini_ready: userHasKey,
+        user_gemini_mask: userHasKey ? String(uRow.gemini_key_mask || "***") : "",
+        server_gemini_ready: serverReady,
+        gemini_model: effectiveModel,
+        pexels_ready: Boolean(String(env.PEXELS_API_KEY || "").trim()),
+        daily_limit: AI_DAILY_GEN_LIMIT,
+        daily_used: used,
+        daily_remaining: Math.max(0, AI_DAILY_GEN_LIMIT - used),
+      });
+    }
+
+    if (path === "/api/ai/extract-url" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body || !body.url) return json({ error: "Vui lòng nhập URL tham khảo" }, 400);
+      try {
+        const extracted = await fetchAndExtractUrl(String(body.url).trim());
+        return json({ ok: true, ...extracted });
+      } catch (err) {
+        return json({ error: err && err.message ? err.message : "Không đọc được nội dung từ URL" }, 400);
+      }
+    }
+
+    if (path === "/api/ai/match-links" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const queryText = String(body.query || "").trim().slice(0, 400);
+      const category = String(body.category || "").trim().slice(0, 80);
+      const matched = await matchInternalLinksFromDb(env, {
+        queryText,
+        category,
+        legacyPostSlugSet: LEGACY_POST_SLUG_SET,
+        maxProducts: 4,
+        maxPosts: 3,
+      });
+      return json({ ok: true, ...matched });
+    }
+
+    if (path === "/api/ai/build-prompt" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const sourceText = String(body.source_text || "").trim().slice(0, 12000);
+      if (!sourceText) return json({ error: "Chưa có nội dung nguồn (hãy đọc URL hoặc dán nội dung thủ công)." }, 400);
+      const prompt = buildAiPrompt({
+        sourceTitle: String(body.source_title || "").trim().slice(0, 200),
+        sourceText,
+        category: String(body.category || "Tin tức").trim().slice(0, 80),
+        focusKeyword: String(body.focus_keyword || "").trim().slice(0, 120),
+        lengthPreset: String(body.length_preset || "standard"),
+        links: Array.isArray(body.selected_links) ? body.selected_links.slice(0, 8) : [],
+        includeInlineLinks: body.include_inline_links !== false,
+        includeRelatedBlock: body.include_related_block !== false,
+      });
+      return json({ ok: true, prompt });
+    }
+
+    if (path === "/api/ai/parse-json" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      try {
+        const selectedLinks = Array.isArray(body.selected_links) ? body.selected_links.slice(0, 8) : [];
+        const parsed = parseAndSanitizeAiJson(String(body.raw_json || ""), {
+          allowedLinks: selectedLinks,
+          includeRelatedBlock: body.include_related_block !== false,
+        });
+        const seoEval = analyzePostSeo({
+          title: parsed.title,
+          slug: parsed.slug,
+          permalink: postPublicPath(parsed.slug),
+          seo_title: parsed.seo_title,
+          meta_description: parsed.meta_description,
+          focus_keyword: parsed.focus_keyword,
+          content_html: parsed.content_html,
+          cover_image_alt: parsed.cover_image_alt,
+        });
+        return json({ ok: true, post: parsed, seo_score: seoEval.seo_score, seo_status: seoEval.seo_status });
+      } catch (err) {
+        return json({ error: err && err.message ? err.message : "JSON không hợp lệ" }, 400);
+      }
+    }
+
+    if (path === "/api/ai/generate" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const uRow = await env.DB.prepare(
+        "SELECT gemini_api_key_enc, gemini_model FROM users WHERE id = ?"
+      ).bind(user.id).first();
+      let apiKeyToUse = "";
+      let usingUserKey = false;
+      if (uRow && uRow.gemini_api_key_enc) {
+        const secret = String(env.USER_KEY_SECRET || "").trim();
+        if (!secret) {
+          return json({ error: "Server chưa cấu hình khóa mã hóa USER_KEY_SECRET. Hãy nhờ Admin kiểm tra." }, 500);
+        }
+        try {
+          apiKeyToUse = await decryptSecretValue(uRow.gemini_api_key_enc, secret);
+          usingUserKey = true;
+        } catch (_) {
+          return json({ error: "Không giải mã được Google API Key đã lưu. Hãy vào tab Tài khoản & API Key lưu lại." }, 400);
+        }
+      } else if (String(env.GEMINI_API_KEY || "").trim()) {
+        apiKeyToUse = String(env.GEMINI_API_KEY).trim();
+      }
+      if (!apiKeyToUse) {
+        return json({ error: "Bạn chưa gắn Google API Key. Hãy vào tab Tài khoản & API Key để thêm key của bạn hoặc dùng Prompt Cầu Nối (0 key)." }, 400);
+      }
+      const modelToUse = String((uRow && uRow.gemini_model) || env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL).trim();
+      const sourceText = String(body.source_text || "").trim().slice(0, 12000);
+      if (!sourceText) return json({ error: "Chưa có nội dung nguồn (hãy đọc URL hoặc dán nội dung thủ công)." }, 400);
+
+      const dayKey = new Date().toISOString().slice(0, 10);
+      const rlKey = `ai:gen:${user.id}:${dayKey}`;
+      let rl = { allowed: true, count: 0 };
+      if (!usingUserKey) {
+        rl = await checkRateLimit(env, rlKey, AI_DAILY_GEN_LIMIT);
+        if (!rl.allowed) {
+          return json({ error: `Bạn đã dùng hết ${AI_DAILY_GEN_LIMIT} lượt sinh bài hôm nay. Hãy gắn Google API Key riêng ở tab Tài khoản & API Key hoặc dùng Prompt Cầu Nối (0 key).` }, 429);
+        }
+      }
+
+      const selectedLinks = Array.isArray(body.selected_links) ? body.selected_links.slice(0, 8) : [];
+      const prompt = buildAiPrompt({
+        sourceTitle: String(body.source_title || "").trim().slice(0, 200),
+        sourceText,
+        category: String(body.category || "Tin tức").trim().slice(0, 80),
+        focusKeyword: String(body.focus_keyword || "").trim().slice(0, 120),
+        lengthPreset: String(body.length_preset || "standard"),
+        links: selectedLinks,
+        includeInlineLinks: body.include_inline_links !== false,
+        includeRelatedBlock: body.include_related_block !== false,
+      });
+
+      try {
+        const gen = await generatePostWithGemini(env, prompt, apiKeyToUse, modelToUse);
+        if (!usingUserKey) await recordRateLimitHit(env, rlKey, 86400);
+        const parsed = parseAndSanitizeAiJson(gen.text, {
+          allowedLinks: selectedLinks,
+          includeRelatedBlock: body.include_related_block !== false,
+        });
+        const seoEval = analyzePostSeo({
+          title: parsed.title,
+          slug: parsed.slug,
+          permalink: postPublicPath(parsed.slug),
+          seo_title: parsed.seo_title,
+          meta_description: parsed.meta_description,
+          focus_keyword: parsed.focus_keyword,
+          content_html: parsed.content_html,
+          cover_image_alt: parsed.cover_image_alt,
+        });
+        const used = usingUserKey ? Number(rl.count || 0) : Number(rl.count || 0) + 1;
+        return json({
+          ok: true,
+          used_user_key: usingUserKey,
+          model: gen.model,
+          post: parsed,
+          seo_score: seoEval.seo_score,
+          seo_status: seoEval.seo_status,
+          daily_limit: AI_DAILY_GEN_LIMIT,
+          daily_used: used,
+          daily_remaining: Math.max(0, AI_DAILY_GEN_LIMIT - used),
+        });
+      } catch (err) {
+        return json({ error: err && err.message ? err.message : "Không thể sinh bài viết bằng Gemini API" }, 400);
+      }
+    }
+
+    if (path === "/api/ai/search-images" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      try {
+        const res = await searchPexelsImages(env, String(body.query || "cute dog cat pet care"), 6);
+        return json({ ok: true, ...res });
+      } catch (err) {
+        return json({ error: err && err.message ? err.message : "Lỗi tìm ảnh miễn phí" }, 400);
+      }
+    }
+
+    if (path === "/api/ai/import-image" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body || !body.url) return json({ error: "Thiếu URL ảnh" }, 400);
+      const rawUrl = String(body.url).trim();
+      if (!isAllowedPexelsImageUrl(rawUrl)) {
+        return json({ error: "Chỉ cho phép tải ảnh tự động từ nguồn ảnh miễn phí đã duyệt (Pexels / Openverse / Wikimedia / Flickr / Unsplash / Pixabay)." }, 400);
+      }
+      try {
+        const { resp } = await fetchWithSsrfGuard(rawUrl, { maxRedirects: 1, timeoutMs: 10000 });
+        if (!resp.ok) return json({ error: `Không tải được ảnh (HTTP ${resp.status})` }, 400);
+        const buf = await resp.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const detected = detectImageType(bytes);
+        if (!detected) return json({ error: "File tải về không phải ảnh hợp lệ" }, 400);
+        const maxBytes = env.MEDIA ? 5 * 1024 * 1024 : 1500 * 1024;
+        if (bytes.byteLength > maxBytes) {
+          return json({ error: `Ảnh Pexels quá lớn (tối đa ${env.MEDIA ? "5MB" : "1.5MB"})` }, 400);
+        }
+        const ym = new Date().toISOString().slice(0, 7);
+        const key = `posts/${ym}/${randomToken(8)}.${detected.ext}`;
+        if (env.MEDIA) {
+          await env.MEDIA.put(key, bytes, { httpMetadata: { contentType: detected.contentType } });
+          return json({ ok: true, url: `/media/${key}`, storage: "r2" });
+        }
+        const b64 = bytesToBase64(bytes);
+        await env.DB.prepare(
+          "INSERT INTO media (key, content_type, data, size_bytes, author_id) VALUES (?, ?, ?, ?, ?)"
+        )
+          .bind(key, detected.contentType, b64, bytes.byteLength, user.id)
+          .run();
+        return json({ ok: true, url: `/media/${key}`, storage: "d1" });
+      } catch (err) {
+        return json({ error: err && err.message ? err.message : "Không thể lưu ảnh vào máy chủ" }, 400);
+      }
+    }
+
     if (path === "/api/upload" && req.method === "POST") {
       const user = await getSessionUser(req, env);
       if (!user) return json({ error: "Chua dang nhap" }, 401);
@@ -2059,7 +5133,9 @@ async function handleRequest(req, env, url, path) {
       if (!detected) return json({ error: "File khong phai anh hop le (chi ho tro webp/jpg/png/gif)" }, 400);
       const { contentType, ext } = detected;
       const maxBytes = env.MEDIA ? 5 * 1024 * 1024 : 1500 * 1024;
-      if (bytes.byteLength > maxBytes) return json({ error: "Anh qua lon (toi da 1.5MB)" }, 400);
+      if (bytes.byteLength > maxBytes) {
+        return json({ error: `Anh qua lon (toi da ${env.MEDIA ? "5MB" : "1.5MB"})` }, 400);
+      }
       const ym = new Date().toISOString().slice(0, 7);
       const key = `posts/${ym}/${randomToken(8)}.${ext}`;
       if (env.MEDIA) {
@@ -2072,6 +5148,100 @@ async function handleRequest(req, env, url, path) {
         .bind(key, contentType, b64, bytes.byteLength, user.id)
         .run();
       return json({ ok: true, url: `/media/${key}`, storage: "d1" });
+    }
+
+    if (path === "/api/media" && req.method === "GET") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const items = [];
+      if (env.MEDIA && typeof env.MEDIA.list === "function") {
+        try {
+          const listed = await env.MEDIA.list({ limit: 40 });
+          for (const obj of listed.objects || []) {
+            items.push({
+              key: obj.key,
+              url: `/media/${obj.key}`,
+              size_bytes: obj.size || 0,
+              created_at: obj.uploaded ? new Date(obj.uploaded).toISOString().slice(0, 10) : "",
+              storage: "r2",
+              can_delete: user.role === "admin",
+            });
+          }
+        } catch (_) {}
+      }
+      try {
+        const res = await env.DB.prepare(
+          "SELECT key, content_type, size_bytes, author_id, created_at FROM media ORDER BY created_at DESC LIMIT 40"
+        ).all();
+        for (const r of res.results || []) {
+          if (!items.some((x) => x.key === r.key)) {
+            items.push({
+              key: r.key,
+              url: `/media/${r.key}`,
+              content_type: r.content_type || "image/webp",
+              size_bytes: r.size_bytes || 0,
+              author_id: r.author_id || null,
+              created_at: String(r.created_at || "").slice(0, 10),
+              storage: "d1",
+              can_delete: user.role === "admin" || (r.author_id != null && r.author_id === user.id),
+            });
+          }
+        }
+      } catch (_) {}
+      return json(items);
+    }
+
+    if (path.startsWith("/api/media/") && req.method === "DELETE") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      let key = "";
+      try {
+        key = decodeURIComponent(path.slice("/api/media/".length));
+      } catch (_) {
+        return json({ error: "Mã ảnh không hợp lệ" }, 400);
+      }
+      if (!key || key.includes("..") || !/^[a-zA-Z0-9._\-\/]+$/.test(key)) {
+        return json({ error: "Mã ảnh không hợp lệ" }, 400);
+      }
+      const row = await env.DB.prepare("SELECT key, author_id FROM media WHERE key = ?").bind(key).first();
+      const r2Exists = !row && env.MEDIA && typeof env.MEDIA.head === "function" ? Boolean(await env.MEDIA.head(key)) : false;
+      if (!row && !r2Exists) {
+        return json({ error: "Không tìm thấy ảnh này trên máy chủ" }, 404);
+      }
+      if (user.role !== "admin") {
+        if (!row || row.author_id !== user.id) {
+          return json({ error: "Bạn chỉ xóa được ảnh do chính mình tải lên (hoặc nhờ Admin xóa)." }, 403);
+        }
+      }
+      const mediaUrl = `/media/${key}`;
+      const likePat = `%${mediaUrl}%`;
+      try {
+        const usedPost = await env.DB.prepare(
+          "SELECT title FROM posts WHERE cover_image_url = ? OR content_html LIKE ? LIMIT 1"
+        )
+          .bind(mediaUrl, likePat)
+          .first();
+        if (usedPost) {
+          return json({ error: `Không thể xóa vì ảnh đang dùng trong bài viết "${usedPost.title}".` }, 409);
+        }
+      } catch (_) {}
+      try {
+        const usedProd = await env.DB.prepare(
+          "SELECT title FROM products WHERE image_url = ? OR description_html LIKE ? LIMIT 1"
+        )
+          .bind(mediaUrl, likePat)
+          .first();
+        if (usedProd) {
+          return json({ error: `Không thể xóa vì ảnh đang dùng trong sản phẩm "${usedProd.title}".` }, 409);
+        }
+      } catch (_) {}
+      if (env.MEDIA && typeof env.MEDIA.delete === "function") {
+        try { await env.MEDIA.delete(key); } catch (_) {}
+      }
+      if (row) {
+        await env.DB.prepare("DELETE FROM media WHERE key = ?").bind(key).run();
+      }
+      return json({ ok: true, key });
     }
 
     if (path.startsWith("/media/") && req.method === "GET") {
@@ -2196,6 +5366,132 @@ async function handleRequest(req, env, url, path) {
       return json({ ok: true, status: nextStatus });
     }
 
+    // ---- API: Categories CRUD (product & post) ----
+    if (path === "/api/categories" && req.method === "GET") {
+      const qType = url.searchParams.get("type");
+      const type = qType === "product" || qType === "post" ? qType : null;
+      const wantHidden = url.searchParams.get("include_hidden") === "1";
+      const authedUser = wantHidden ? await getSessionUser(req, env) : null;
+      const includeHidden = Boolean(authedUser);
+      const rows = await loadCategoriesFromDb(env, type, includeHidden);
+      if (authedUser) {
+        let prodCounts = {};
+        let postCounts = {};
+        try {
+          const pc = await env.DB.prepare("SELECT category, COUNT(*) as cnt FROM products GROUP BY category").all();
+          for (const r of pc.results || []) prodCounts[r.category] = r.cnt;
+        } catch (_) {}
+        try {
+          const bc = await env.DB.prepare("SELECT category, COUNT(*) as cnt FROM posts GROUP BY category").all();
+          for (const r of bc.results || []) postCounts[r.category] = r.cnt;
+        } catch (_) {}
+        for (const r of rows) {
+          r.item_count = r.type === "product" ? (prodCounts[r.slug] || 0) : (postCounts[r.name] || 0);
+        }
+      }
+      return json(rows);
+    }
+
+    if (path === "/api/categories" && req.method === "POST") {
+      const user = await getSessionUser(req, env);
+      if (!user) return json({ error: "Chua dang nhap" }, 401);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const type = body.type === "product" || body.type === "post" ? body.type : null;
+      if (!type) return json({ error: "Loai chuyen muc khong hop le" }, 400);
+      const name = String(body.name || "").trim().slice(0, 80);
+      if (!name) return json({ error: "Thieu ten chuyen muc" }, 400);
+      const slug = slugifyVi(body.slug || name);
+      if (!slug) return json({ error: "Slug khong hop le" }, 400);
+      const icon = String(body.icon || "").trim().slice(0, 12);
+      const sortOrder = Math.round(Number(body.sort_order) || 0);
+      const status = user.role === "admin" && body.status === "hidden" ? "hidden" : "active";
+
+      const dupSlug = await env.DB.prepare("SELECT id FROM categories WHERE type = ? AND slug = ?")
+        .bind(type, slug)
+        .first();
+      if (dupSlug) return json({ error: "Slug chuyen muc da ton tai" }, 409);
+      if (type === "post") {
+        const dupName = await env.DB.prepare("SELECT id FROM categories WHERE type = 'post' AND lower(name) = lower(?)")
+          .bind(name)
+          .first();
+        if (dupName) return json({ error: "Ten chuyen muc bai viet da ton tai" }, 409);
+      }
+      const res = await env.DB.prepare(
+        "INSERT INTO categories (type, slug, name, icon, sort_order, status) VALUES (?, ?, ?, ?, ?, ?)"
+      )
+        .bind(type, slug, name, icon, sortOrder, status)
+        .run();
+      return json({ ok: true, id: res.meta?.last_row_id || null, type, slug, name, icon, sort_order: sortOrder, status });
+    }
+
+    const catIdMatch = path.match(/^\/api\/categories\/(\d+)$/);
+    if (catIdMatch && req.method === "PUT") {
+      const user = await getSessionUser(req, env);
+      if (!user || user.role !== "admin") return json({ error: "Chi admin moi duoc sua chuyen muc" }, 403);
+      const catId = Number(catIdMatch[1]);
+      const existing = await env.DB.prepare("SELECT * FROM categories WHERE id = ?").bind(catId).first();
+      if (!existing) return json({ error: "Khong tim thay chuyen muc" }, 404);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const name = body.name !== undefined ? String(body.name).trim().slice(0, 80) : existing.name;
+      if (!name) return json({ error: "Thieu ten chuyen muc" }, 400);
+      const slug = body.slug !== undefined ? slugifyVi(body.slug) : existing.slug;
+      if (!slug) return json({ error: "Slug khong hop le" }, 400);
+      const icon = body.icon !== undefined ? String(body.icon).trim().slice(0, 12) : existing.icon;
+      const sortOrder = body.sort_order !== undefined ? Math.round(Number(body.sort_order) || 0) : existing.sort_order;
+      const status = body.status !== undefined ? (body.status === "hidden" ? "hidden" : "active") : existing.status;
+
+      if (slug !== existing.slug) {
+        const dupSlug = await env.DB.prepare("SELECT id FROM categories WHERE type = ? AND slug = ? AND id != ?")
+          .bind(existing.type, slug, catId)
+          .first();
+        if (dupSlug) return json({ error: "Slug chuyen muc da ton tai" }, 409);
+      }
+      if (existing.type === "post" && name.toLowerCase() !== existing.name.toLowerCase()) {
+        const dupName = await env.DB.prepare("SELECT id FROM categories WHERE type = 'post' AND lower(name) = lower(?) AND id != ?")
+          .bind(name, catId)
+          .first();
+        if (dupName) return json({ error: "Ten chuyen muc bai viet da ton tai" }, 409);
+      }
+      const oldSlug = existing.slug;
+      const oldName = existing.name;
+      await env.DB.prepare(
+        "UPDATE categories SET slug = ?, name = ?, icon = ?, sort_order = ?, status = ?, updated_at = datetime('now') WHERE id = ?"
+      )
+        .bind(slug, name, icon, sortOrder, status, catId)
+        .run();
+      if (existing.type === "product" && slug !== oldSlug) {
+        await env.DB.prepare("UPDATE products SET category = ? WHERE category = ?")
+          .bind(slug, oldSlug)
+          .run();
+      }
+      if (existing.type === "post" && name !== oldName) {
+        await env.DB.prepare("UPDATE posts SET category = ? WHERE category = ?")
+          .bind(name, oldName)
+          .run();
+      }
+      return json({ ok: true, id: catId, type: existing.type, slug, name, icon, sort_order: sortOrder, status });
+    }
+
+    if (catIdMatch && req.method === "DELETE") {
+      const user = await getSessionUser(req, env);
+      if (!user || user.role !== "admin") return json({ error: "Chi admin moi duoc xoa chuyen muc" }, 403);
+      const catId = Number(catIdMatch[1]);
+      const existing = await env.DB.prepare("SELECT * FROM categories WHERE id = ?").bind(catId).first();
+      if (!existing) return json({ error: "Khong tim thay chuyen muc" }, 404);
+      const cntRow = existing.type === "product"
+        ? await env.DB.prepare("SELECT COUNT(*) as cnt FROM products WHERE category = ?").bind(existing.slug).first()
+        : await env.DB.prepare("SELECT COUNT(*) as cnt FROM posts WHERE category = ?").bind(existing.name).first();
+      const cnt = Number(cntRow?.cnt || 0);
+      if (cnt > 0) {
+        const unit = existing.type === "product" ? "sản phẩm" : "bài viết";
+        return json({ error: `Không thể xóa vì đang có ${cnt} ${unit} thuộc chuyên mục này. Hãy ẩn hoặc chuyển sang chuyên mục khác trước.` }, 409);
+      }
+      await env.DB.prepare("DELETE FROM categories WHERE id = ?").bind(catId).run();
+      return json({ ok: true });
+    }
+
     // ---- API: Products CRUD ----
     if (path === "/api/products" && req.method === "GET") {
       const cat = url.searchParams.get("category");
@@ -2227,7 +5523,8 @@ async function handleRequest(req, env, url, path) {
       if (!body) return json({ error: "Du lieu khong hop le" }, 400);
       const title = (body.title || "").trim();
       if (!title) return json({ error: "Thieu ten san pham" }, 400);
-      const category = PRODUCT_CATEGORIES[body.category] ? body.category : "phu-kien";
+      const prodCatMap = await getProductCatMap(env);
+      const category = prodCatMap[body.category] ? body.category : "phu-kien";
       let slug = slugifyVi(body.slug || title) || "san-pham-" + Date.now();
       const dup = await env.DB.prepare("SELECT id FROM products WHERE slug = ?").bind(slug).first();
       if (dup) slug = slug + "-" + Date.now().toString().slice(-4);
@@ -2280,7 +5577,8 @@ async function handleRequest(req, env, url, path) {
         const dup = await env.DB.prepare("SELECT id FROM products WHERE slug = ? AND id != ?").bind(slug, prodId).first();
         if (dup) return json({ error: "Slug san pham da ton tai" }, 409);
       }
-      const category = body.category !== undefined && PRODUCT_CATEGORIES[body.category] ? body.category : existing.category;
+      const prodCatMap = await getProductCatMap(env);
+      const category = body.category !== undefined && prodCatMap[body.category] ? body.category : existing.category;
       const priceInt = body.price_int !== undefined ? Math.max(0, Math.round(Number(body.price_int) || 0)) : existing.price_int;
       let imageUrl = existing.image_url;
       if (body.image_url !== undefined) {
@@ -2350,7 +5648,8 @@ async function handleRequest(req, env, url, path) {
       )
         .bind(product.category, slug)
         .all();
-      return new Response(productPage(product, related.results || [], url.origin, isHidden), {
+      const prodCatMap = await getProductCatMap(env);
+      return new Response(productPage(product, related.results || [], url.origin, isHidden, prodCatMap), {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           ...(isHidden ? { "Cache-Control": "no-store" } : {}),
@@ -2385,7 +5684,8 @@ async function handleRequest(req, env, url, path) {
         const user = await getSessionUser(req, env);
         if (!user) return new Response("Khong tim thay bai viet", { status: 404 });
       }
-      return new Response(postPage(post, url.origin, isDraft), {
+      const catHubMap = await getPostCatHubMap(env);
+      return new Response(postPage(post, url.origin, isDraft, catHubMap), {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           ...(isDraft ? { "Cache-Control": "no-store" } : {}),
@@ -2393,9 +5693,12 @@ async function handleRequest(req, env, url, path) {
       });
     }
 
-    const postSlugMatch = path.match(/^\/bai-viet\/([a-z0-9-]+)$/);
+    const postSlugMatch = path.match(/^\/bai-viet\/([a-z0-9-]+)(\/?)$/);
     if (postSlugMatch) {
       const slug = postSlugMatch[1];
+      if (postSlugMatch[2] === "/") {
+        return Response.redirect(`${url.origin}/bai-viet/${slug}${url.search}`, 301);
+      }
       const post = await env.DB.prepare(
         `SELECT p.*, COALESCE(u.display_name, 'MasterCare For Pet') as author_name
          FROM posts p LEFT JOIN users u ON u.id = p.author_id WHERE p.slug = ?`
@@ -2408,7 +5711,8 @@ async function handleRequest(req, env, url, path) {
         const user = await getSessionUser(req, env);
         if (!user) return new Response("Khong tim thay bai viet", { status: 404 });
       }
-      return new Response(postPage(post, url.origin, isDraft), {
+      const catHubMap = await getPostCatHubMap(env);
+      return new Response(postPage(post, url.origin, isDraft, catHubMap), {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           ...(isDraft ? { "Cache-Control": "no-store" } : {}),
@@ -2420,7 +5724,9 @@ async function handleRequest(req, env, url, path) {
     if (path === "/api/users" && req.method === "GET") {
       const user = await getSessionUser(req, env);
       if (!user || user.role !== "admin") return json({ error: "Khong co quyen" }, 403);
-      const rows = await env.DB.prepare("SELECT id, username, display_name, role, active FROM users ORDER BY id").all();
+      const rows = await env.DB.prepare(
+        "SELECT id, username, display_name, role, active, CASE WHEN gemini_api_key_enc IS NOT NULL AND gemini_api_key_enc != '' THEN 1 ELSE 0 END AS has_gemini_key, gemini_key_mask, gemini_model FROM users ORDER BY id"
+      ).all();
       return json(rows.results);
     }
 
@@ -2440,6 +5746,46 @@ async function handleRequest(req, env, url, path) {
       await env.DB.prepare("INSERT INTO users (username, password_hash, display_name, role) VALUES (?, ?, ?, 'staff')")
         .bind(username, hash, display_name)
         .run();
+      return json({ ok: true });
+    }
+
+    const editUserMatch = path.match(/^\/api\/users\/(\d+)$/);
+    if (editUserMatch && req.method === "PUT") {
+      const user = await getSessionUser(req, env);
+      if (!user || user.role !== "admin") return json({ error: "Khong co quyen" }, 403);
+      const targetId = Number(editUserMatch[1]);
+      const target = await env.DB.prepare("SELECT id, role FROM users WHERE id = ?").bind(targetId).first();
+      if (!target || (target.role === "admin" && target.id !== user.id)) return json({ error: "Khong hop le" }, 400);
+      const body = await readJsonBody(req);
+      if (!body) return json({ error: "Du lieu khong hop le" }, 400);
+      const username = String(body.username || "").trim();
+      const display_name = String(body.display_name || "").trim();
+      const password = String(body.password || "");
+      if (!username || !display_name) return json({ error: "Thieu thong tin" }, 400);
+      const dup = await env.DB.prepare("SELECT id FROM users WHERE username = ? AND id != ?")
+        .bind(username, targetId)
+        .first();
+      if (dup) return json({ error: "Ten dang nhap da ton tai" }, 409);
+      if (password) {
+        if (password.length < 8) return json({ error: "Mat khau phai co it nhat 8 ky tu" }, 400);
+        const hash = await hashPassword(password);
+        await env.DB.prepare("UPDATE users SET username = ?, display_name = ?, password_hash = ? WHERE id = ?")
+          .bind(username, display_name, hash, targetId)
+          .run();
+        // Password changed: revoke other sessions (keep current if self-edit)
+        if (targetId === user.id) {
+          const currentToken = getCookie(req, "mc_session") || "";
+          await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token != ?")
+            .bind(targetId, currentToken)
+            .run();
+        } else {
+          await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(targetId).run();
+        }
+      } else {
+        await env.DB.prepare("UPDATE users SET username = ?, display_name = ? WHERE id = ?")
+          .bind(username, display_name, targetId)
+          .run();
+      }
       return json({ ok: true });
     }
 

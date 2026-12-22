@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Modal AI Tạo bài viết từ Link (/quan-tri)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    background: #eef2f6;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.45;
+  }
+  .page-note {
+    max-width: 1120px;
+    margin: 0 auto 14px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .page-note h1 {
+    font-size: 16px;
+    margin: 0;
+    color: #1c3d5a;
+  }
+  .page-note p {
+    font-size: 12.5px;
+    color: #475569;
+    margin: 2px 0 0;
+  }
+  .mode-switch {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .mode-switch button {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #1e293b;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mode-switch button.active {
+    background: #1c3d5a;
+    border-color: #1c3d5a;
+    color: #fff;
+  }
+  .host-bar {
+    max-width: 1120px;
+    margin: 0 auto 12px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 13px;
+  }
+  .host-bar b { color: #1c3d5a; }
+  .btn-ai-trigger {
+    background: #0f766e;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Modal simulation */
+  .modal-frame {
+    max-width: 1120px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+    overflow: hidden;
+  }
+  .modal-head {
+    background: #1c3d5a;
+    color: #fff;
+    padding: 13px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .modal-head-title {
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .secret-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+  }
+  .secret-pill.ok {
+    background: #dcfce7;
+    color: #166534;
+  }
+  .modal-close {
+    background: rgba(255,255,255,0.16);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.35);
+    border-radius: 7px;
+    padding: 5px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .modal-body {
+    display: grid;
+    grid-template-columns: 1fr 1.08fr;
+    gap: 16px;
+    padding: 16px 18px;
+    background: #f8fafc;
+  }
+  @media (max-width: 900px) {
+    .modal-body { grid-template-columns: 1fr; }
+  }
+  .col-box {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .col-box:last-child { margin-bottom: 0; }
+  .step-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1c3d5a;
+  }
+  .step-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: #0f766e;
+    background: #ccfbf1;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    margin: 9px 0 4px;
+  }
+  input[type="text"], select, textarea {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    color: #0f172a;
+    background: #fff;
+    font-family: inherit;
+  }
+  textarea { resize: vertical; }
+  .row-flex {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .btn {
+    border: none;
+    border-radius: 7px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-primary { background: #1c3d5a; color: #fff; }
+  .btn-teal { background: #0f766e; color: #fff; }
+  .btn-secondary { background: #e2e8f0; color: #0f172a; }
+  .btn-outline { background: #fff; color: #1c3d5a; border: 1px solid #cbd5e1; }
+  .mini-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .mini-tab {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    cursor: pointer;
+  }
+  .mini-tab.active {
+    background: #1c3d5a;
+    border-color: #1c3d5a;
+    color: #fff;
+  }
+  .extract-ok {
+    margin-top: 8px;
+    padding: 8px 10px;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 7px;
+    font-size: 12px;
+    color: #166534;
+  }
+  .chk-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1e293b;
+    margin-top: 8px;
+    cursor: pointer;
+  }
+  .chk-row input { width: auto; margin: 0; }
+  .link-list {
+    margin-top: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    max-height: 170px;
+    overflow-y: auto;
+  }
+  .link-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 9px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12px;
+  }
+  .link-item:last-child { border-bottom: none; }
+  .link-item input { margin-top: 3px; }
+  .link-type {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
+    margin-right: 4px;
+  }
+  .lt-prod { background: #dbeafe; color: #1e40af; }
+  .lt-post { background: #fef3c7; color: #92400e; }
+  .link-url { display: block; color: #475569; font-family: Consolas, monospace; font-size: 11px; margin-top: 2px; }
+
+  .prompt-box {
+    font-family: Consolas, monospace;
+    font-size: 11.2px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 8px 10px;
+    color: #1e293b;
+    min-height: 118px;
+    line-height: 1.45;
+  }
+  .webchat-links {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .webchat-btn {
+    text-decoration: none;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #1c3d5a;
+  }
+  .auto-box {
+    background: #f0fdfa;
+    border: 1px solid #99f6e4;
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .auto-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #115e59;
+    margin-bottom: 10px;
+  }
+  .preview-result {
+    margin-top: 10px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+  .preview-result b { color: #1c3d5a; }
+
+  /* Image picker */
+  .img-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+  @media (max-width: 600px) {
+    .img-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .img-card {
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .img-card.selected { border-color: #0f766e; }
+  .img-card img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    display: block;
+    background: #e2e8f0;
+  }
+  .img-card-foot {
+    padding: 5px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .img-cap {
+    font-size: 10.5px;
+    color: #334155;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .img-actions {
+    display: flex;
+    gap: 4px;
+  }
+  .img-actions button {
+    flex: 1;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 4px;
+    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #1e293b;
+    cursor: pointer;
+  }
+  .img-actions button.picked {
+    background: #0f766e;
+    border-color: #0f766e;
+    color: #fff;
+  }
+
+  .modal-foot {
+    background: #fff;
+    border-top: 1px solid #e2e8f0;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .foot-info {
+    font-size: 12px;
+    color: #334155;
+  }
+  .seo-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+    font-weight: 700;
+    font-size: 11.5px;
+    margin-right: 6px;
+  }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+
+<div class="page-note">
+  <div>
+    <h1>Mockup: Modal "AI Tạo bài từ Link" trong /quan-tri</h1>
+    <p>Bấm nút bên phải để so sánh 2 trạng thái: <b>Chưa gắn GEMINI_API_KEY (0 key)</b> vs <b>Đã gắn GEMINI_API_KEY (1-click)</b>.</p>
+  </div>
+  <div class="mode-switch">
+    <button type="button" id="btnModeBridge" class="active" onclick="setMode('bridge')">Chế độ 0 Key (Prompt Cầu Nối)</button>
+    <button type="button" id="btnModeAuto" onclick="setMode('auto')">Chế độ 1-click (GEMINI_API_KEY)</button>
+  </div>
+</div>
+
+<div class="host-bar">
+  <div><b>1. Nội dung bài viết</b> &middot; Thanh tiêu đề thẻ trong tab <i>Viết bài mới</i> (/quan-tri)</div>
+  <button type="button" class="btn-ai-trigger">AI Tạo từ Link</button>
+</div>
+
+<div class="modal-frame">
+  <div class="modal-head">
+    <div class="modal-head-title">
+      <span>AI Tạo bài viết chuẩn SEO từ Link tham khảo</span>
+      <span class="secret-pill" id="modeBadge">Prompt Cầu Nối (0 key)</span>
+      <span class="secret-pill ok">PEXELS_API_KEY: Sẵn sàng</span>
+    </div>
+    <button type="button" class="modal-close">Đóng</button>
+  </div>
+
+  <div class="modal-body">
+    <!-- Cột trái: Bước 1 -->
+    <div>
+      <div class="col-box">
+        <div class="step-head">
+          <span>Nguồn tham khảo &amp; Cấu hình bài viết</span>
+          <span class="step-tag">Bước 1</span>
+        </div>
+
+        <div class="mini-tabs">
+          <button type="button" class="mini-tab active" id="srcTabUrl" onclick="setSrcTab('url')">Đọc từ URL</button>
+          <button type="button" class="mini-tab" id="srcTabText" onclick="setSrcTab('text')">Dán nội dung thủ công (nếu web chặn bot)</button>
+        </div>
+
+        <div id="srcUrlBox">
+          <label for="mockUrl">Link bài viết tham khảo</label>
+          <div class="row-flex">
+            <input type="text" id="mockUrl" value="https://example.com/cach-tam-va-cham-soc-long-cho-poodle">
+            <button type="button" class="btn btn-primary">Đọc nội dung</button>
+          </div>
+          <div class="extract-ok">
+            <b>Đã bóc tách thành công (SSRF-safe):</b> "Hướng dẫn tắm và giữ mùi thơm lâu cho chó Poodle tại nhà" &middot; <b>1.140 từ gốc</b> &middot; 4 heading.
+          </div>
+        </div>
+
+        <div id="srcTextBox" class="hide">
+          <label for="mockRawText">Dán nội dung gốc cần viết lại</label>
+          <textarea id="mockRawText" rows="4" placeholder="Copy toàn bộ nội dung bài tham khảo dán vào đây khi trang nguồn bật chặn bot..."></textarea>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label for="mockCat">Chuyên mục bài viết</label>
+            <select id="mockCat">
+              <option>Bí quyết chăm sóc</option>
+              <option>Kiến thức về thú cưng</option>
+              <option>Tin tức</option>
+            </select>
+          </div>
+          <div>
+            <label for="mockLen">Độ dài &amp; Giọng văn</label>
+            <select id="mockLen">
+              <option>Chuẩn SEO (800–1.000 từ)</option>
+              <option>Ngắn gọn (550–700 từ)</option>
+              <option>Chuyên sâu (1.200+ từ)</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="mockKw">Từ khóa chính (để trống AI tự gợi ý)</label>
+        <input type="text" id="mockKw" value="cách tắm cho chó poodle">
+
+        <label class="chk-row"><input type="checkbox" checked> Tự chèn hyperlink nội bộ trong đoạn văn (chỉ dùng URL D1 thật)</label>
+        <label class="chk-row"><input type="checkbox" checked> Tự thêm khung "Sản phẩm &amp; Bài viết liên quan" ở cuối bài</label>
+      </div>
+
+      <div class="col-box">
+        <div class="step-head">
+          <span>Link nội bộ D1 tự khớp (0% link chết 404)</span>
+          <span style="font-size:11.5px;color:#475569;font-weight:600;">Đã chọn 4 / 4</span>
+        </div>
+        <div class="link-list">
+          <div class="link-item">
+            <input type="checkbox" checked>
+            <div>
+              <span class="link-type lt-prod">SP</span><b>Sữa Tắm Chó Poodle MASTERCARE For Pet</b> (392.000đ)
+              <span class="link-url">/san-pham/sua-tam-cho-poodle-mastercare-for-pet-cac-loai-be-long-mau-khu-mui.html</span>
+            </div>
+          </div>
+          <div class="link-item">
+            <input type="checkbox" checked>
+            <div>
+              <span class="link-type lt-prod">SP</span><b>Khăn Tắm Cho Chó Lông Dài Poodle Thấm Hút Nhanh</b> (119.000đ)
+              <span class="link-url">/san-pham/khan-tam-cho-cho-long-dai-poodle-alaska-husky-samoyed-tham-hut.html</span>
+            </div>
+          </div>
+          <div class="link-item">
+            <input type="checkbox" checked>
+            <div>
+              <span class="link-type lt-post">BÀI</span><b>Cách chăm sóc chó Poodle khỏe mạnh</b>
+              <span class="link-url">/posts/cach-cham-soc-cho-poodle-khoe-manh.html</span>
+            </div>
+          </div>
+          <div class="link-item">
+            <input type="checkbox" checked>
+            <div>
+              <span class="link-type lt-post">BÀI</span><b>Tắm cho mèo bằng sữa tắm người được không?</b>
+              <span class="link-url">/posts/tam-cho-meo-bang-sua-tam-nguoi-duoc-khong.html</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cột phải: Bước 2 & Bước 3 -->
+    <div>
+      <!-- Bước 2A: Chế độ Prompt Cầu Nối -->
+      <div class="col-box" id="panelBridge">
+        <div class="step-head">
+          <span>Prompt Cầu Nối &rarr; Dán kết quả JSON</span>
+          <span class="step-tag">Bước 2 (0 Key)</span>
+        </div>
+
+        <label>1. Prompt chuẩn SEO đã gói sẵn nội dung gốc + 4 URL thật D1</label>
+        <textarea class="prompt-box" readonly>Bạn là biên tập viên SEO cho MasterCare For Pet. Hãy viết MỚI 100% (không sao chép nguyên văn) bằng tiếng Việt tự nhiên từ bài tham khảo dưới đây.
+Từ khóa chính: "cách tắm cho chó poodle". Độ dài: 800–1.000 từ.
+Chỉ được dùng ĐÚNG các link nội bộ sau (không bịa URL):
+- /san-pham/sua-tam-cho-poodle-mastercare-for-pet-cac-loai-be-long-mau-khu-mui.html
+- /san-pham/khan-tam-cho-cho-long-dai-poodle-alaska-husky-samoyed-tham-hut.html
+- /posts/cach-cham-soc-cho-poodle-khoe-manh.html
+Trả về DUY NHẤT JSON: { title, slug, focus_keyword, seo_title, meta_description, cover_image_alt, image_query_en, content_html }</textarea>
+
+        <div class="row-flex" style="margin-top:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-teal">Copy Prompt (1-click)</button>
+          <span style="font-size:11.5px;color:#475569;">Mở nhanh:</span>
+          <a class="webchat-btn" href="https://chat.deepseek.com" target="_blank" rel="noopener">DeepSeek</a>
+          <a class="webchat-btn" href="https://chatgpt.com" target="_blank" rel="noopener">ChatGPT</a>
+          <a class="webchat-btn" href="https://gemini.google.com" target="_blank" rel="noopener">Gemini</a>
+        </div>
+
+        <label for="mockJsonIn" style="margin-top:11px;">2. Dán kết quả JSON từ webchat vào đây</label>
+        <textarea id="mockJsonIn" rows="3" placeholder='Dán khối { "title": "...", "content_html": "..." } trả về từ DeepSeek / ChatGPT / Gemini...'></textarea>
+        <div class="row-flex" style="margin-top:8px;justify-content:space-between;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary">Phân tích JSON &amp; Kiểm tra SEO</button>
+          <span style="font-size:11.5px;color:#475569;">Tự bỏ khung ```json ... ``` và lọc URL lạ</span>
+        </div>
+      </div>
+
+      <!-- Bước 2B: Chế độ 1-click Gemini -->
+      <div class="col-box hide" id="panelAuto">
+        <div class="step-head">
+          <span>Sinh bài viết tự động bằng Gemini API</span>
+          <span class="step-tag">Bước 2 (1-click)</span>
+        </div>
+        <div class="auto-box">
+          <div class="auto-meta">
+            <span><b>Model:</b> Gemini Flash (Worker Secret)</span>
+            <span><b>Hôm nay:</b> Còn 18 / 20 lượt</span>
+          </div>
+          <button type="button" class="btn btn-teal" style="width:100%;padding:10px;">Sinh bài chuẩn SEO + Chèn link nội bộ + Tìm ảnh (1-click)</button>
+        </div>
+        <div class="preview-result">
+          <div><b>Tiêu đề AI tạo:</b> Cách tắm cho chó Poodle đúng chuẩn giữ lông mềm mượt, thơm lâu</div>
+          <div><b>Meta (146 ký tự):</b> Hướng dẫn chi tiết cách tắm cho chó Poodle tại nhà không bị rối lông, khử mùi hôi hiệu quả cùng gợi ý sữa tắm an toàn cho da nhạy cảm.</div>
+          <div><b>Cấu trúc:</b> 920 từ &middot; 4 H2 &middot; 2 danh sách &middot; 2 hyperlink nội bộ + khung 4 SP/bài cuối bài.</div>
+        </div>
+        <div style="margin-top:8px;font-size:11.5px;color:#475569;">
+          Vẫn có nút chuyển về <b>Prompt Cầu Nối</b> nếu hôm nay hết hạn mức Free Tier của Gemini.
+        </div>
+      </div>
+
+      <!-- Bước 3: Ảnh minh họa -->
+      <div class="col-box">
+        <div class="step-head">
+          <span>Chọn ảnh minh họa (tự nén WebP qua /api/upload)</span>
+          <span class="step-tag">Bước 3</span>
+        </div>
+        <div class="mini-tabs">
+          <button type="button" class="mini-tab active" id="imgTabPexels" onclick="setImgTab('pexels')">Ảnh thật Pexels (từ khóa: "poodle bath")</button>
+          <button type="button" class="mini-tab" id="imgTabProd" onclick="setImgTab('prod')">Ảnh SP MasterCare (D1, 0 key)</button>
+        </div>
+
+        <div class="img-grid" id="gridPexels">
+          <div class="img-card selected">
+            <img src="../../assets/images/blog/cach-cham-soc-cho-poodle-khoe-manh.webp" alt="Poodle">
+            <div class="img-card-foot">
+              <div class="img-cap">Pexels demo — Poodle lông xoăn</div>
+              <div class="img-actions">
+                <button type="button" class="picked">Ảnh bìa</button>
+                <button type="button">+ Chèn bài</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card">
+            <img src="../../assets/images/blog/cach-cham-soc-cho-con-khoe-manh.webp" alt="Chó con">
+            <div class="img-card-foot">
+              <div class="img-cap">Pexels demo — Chăm sóc thú cưng</div>
+              <div class="img-actions">
+                <button type="button">Ảnh bìa</button>
+                <button type="button">+ Chèn bài</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card">
+            <img src="../../assets/images/blog/benh-parvo-o-cho.webp" alt="Khám thú cưng">
+            <div class="img-card-foot">
+              <div class="img-cap">Pexels demo — Kiểm tra da lông</div>
+              <div class="img-actions">
+                <button type="button">Ảnh bìa</button>
+                <button type="button">+ Chèn bài</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="img-grid hide" id="gridProd">
+          <div class="img-card">
+            <img src="../../assets/images/products/vn-11134207-81ztc-mubweu04z9q951.jpg" alt="Sữa tắm Poodle">
+            <div class="img-card-foot">
+              <div class="img-cap">Sữa tắm Poodle MasterCare</div>
+              <div class="img-actions">
+                <button type="button">Ảnh bìa</button>
+                <button type="button">+ Chèn bài</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card">
+            <img src="../../assets/images/products/vn-11134207-81ztc-mmjpq5ib2hhi2d.jpg" alt="Khăn tắm">
+            <div class="img-card-foot">
+              <div class="img-cap">Khăn tắm lông dài Poodle</div>
+              <div class="img-actions">
+                <button type="button">Ảnh bìa</button>
+                <button type="button">+ Chèn bài</button>
+              </div>
+            </div>
+          </div>
+          <div class="img-card">
+            <img src="../../assets/images/products/vn-11134207-7ras8-m4075fa8yaq7f1.jpg" alt="Hạt Poodle">
+            <div class="img-card-foot">
+              <div class="img-cap">Hạt chó Poodle 500g Mix thịt</div>
+              <div class="img-actions">
+                <button type="button">Ảnh bìa</button>
+                <button type="button">+ Chèn bài</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:11px;color:#475569;margin-top:6px;">
+          Ghi chú: 3 ảnh ở tab Pexels trên là ảnh local mẫu trong <code>assets/images/blog/</code> để xem trước bố cục; bản thật sẽ gọi <code>GET /api/ai/search-images</code> (cần Worker Secret <code>PEXELS_API_KEY</code> miễn phí).
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-foot">
+    <div class="foot-info">
+      <span class="seo-pill">SEO dự kiến: 92/100</span>
+      Luôn đổ vào trình soạn thảo ở trạng thái <b>Nháp</b> — nhân viên duyệt lại nội dung thú y trước khi bấm Đăng.
+    </div>
+    <div class="row-flex">
+      <button type="button" class="btn btn-secondary">Hủy</button>
+      <button type="button" class="btn btn-primary">Đổ vào trình soạn thảo (Nháp)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function setMode(mode) {
+  var isAuto = mode === 'auto';
+  document.getElementById('btnModeBridge').classList.toggle('active', !isAuto);
+  document.getElementById('btnModeAuto').classList.toggle('active', isAuto);
+  document.getElementById('panelBridge').classList.toggle('hide', isAuto);
+  document.getElementById('panelAuto').classList.toggle('hide', !isAuto);
+  var badge = document.getElementById('modeBadge');
+  badge.textContent = isAuto ? 'GEMINI_API_KEY: Đã gắn (1-click)' : 'Prompt Cầu Nối (0 key)';
+  badge.classList.toggle('ok', isAuto);
+}
+function setSrcTab(tab) {
+  var isUrl = tab === 'url';
+  document.getElementById('srcTabUrl').classList.toggle('active', isUrl);
+  document.getElementById('srcTabText').classList.toggle('active', !isUrl);
+  document.getElementById('srcUrlBox').classList.toggle('hide', !isUrl);
+  document.getElementById('srcTextBox').classList.toggle('hide', isUrl);
+}
+function setImgTab(tab) {
+  var isP = tab === 'pexels';
+  document.getElementById('imgTabPexels').classList.toggle('active', isP);
+  document.getElementById('imgTabProd').classList.toggle('active', !isP);
+  document.getElementById('gridPexels').classList.toggle('hide', !isP);
+  document.getElementById('gridProd').classList.toggle('hide', isP);
+}
+</script>
+</body>
+</html>

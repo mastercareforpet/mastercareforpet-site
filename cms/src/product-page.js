@@ -20,7 +20,7 @@ export function escapeHtml(str) {
 
 const ALLOWED_TAGS = new Set([
   "p", "br", "hr",
-  "h1", "h2", "h3", "h4", "h5", "h6",
+  "h2", "h3", "h4", "h5", "h6",
   "ul", "ol", "li",
   "b", "strong", "i", "em", "u", "s",
   "blockquote", "pre", "code",
@@ -96,6 +96,9 @@ export function sanitizeHtml(html) {
     s = s.replace(/<(script|style|iframe|object|embed|svg|math|form|textarea|title|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, "");
     s = s.replace(/<(script|style|iframe|object|embed|svg|math|form|link|meta|base|input|button|select|option)\b[^>]*>/gi, "");
   } while (s !== prev);
+
+  // 1b. Demote embedded <h1> to <h2> so articles keep a single H1 title
+  s = s.replace(/<(\/?)\s*h1\b([^>]*)>/gi, "<$1h2$2>");
 
   // 2. Allowlist-filter every remaining HTML tag and its attributes
   s = s.replace(/<(\/?)\s*([a-zA-Z][a-zA-Z0-9:-]*)((?:[\s/][^>]*)?)>/g, (_, isClose, rawTag, rawAttrs) => {
@@ -208,10 +211,12 @@ function getProductShellParts() {
   return { headShell, footerShell };
 }
 
-export function productPage(product, relatedProducts, origin, isHiddenPreview = false) {
+export function productPage(product, relatedProducts, origin, isHiddenPreview = false, catMap = null) {
   const { headShell, footerShell } = getProductShellParts();
-  const catSlug = PRODUCT_CATEGORIES[product.category] ? product.category : "phu-kien";
-  const catLabel = PRODUCT_CATEGORIES[catSlug];
+  const effectiveCats = catMap && typeof catMap === "object" ? catMap : PRODUCT_CATEGORIES;
+  const rawCat = String(product.category || "").trim();
+  const catSlug = effectiveCats[rawCat] || PRODUCT_CATEGORIES[rawCat] ? rawCat : "phu-kien";
+  const catLabel = effectiveCats[catSlug] || PRODUCT_CATEGORIES[catSlug] || rawCat || "Sản phẩm";
   const priceText = formatVnd(product.price_int);
   const seoTitle = (product.seo_title || "").trim() || product.title;
   const metaDesc =

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup — Kho ảnh trực tiếp &amp; Chỉnh sửa ảnh trong trình soạn thảo (/quan-tri)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 18px;
+    background: #eef2f6;
+    color: #0f172a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    line-height: 1.45;
+  }
+  .banner {
+    max-width: 1180px;
+    margin: 0 auto 12px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .banner h1 { font-size: 16px; margin: 0; color: #1c3d5a; }
+  .banner p { font-size: 12.5px; margin: 2px 0 0; color: #475569; }
+  .pill-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #166534;
+  }
+  .layout {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 336px;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+  .card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 2px 8px rgba(15,23,42,.04);
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-bottom: 9px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1c3d5a;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-primary { background: #1c3d5a; color: #fff; }
+  .btn-teal { background: #0f766e; color: #fff; }
+  .btn-outline { background: #fff; color: #1c3d5a; border: 1px solid #cbd5e1; }
+  .btn-danger { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .btn-block { width: 100%; }
+
+  /* Upgraded compact toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px;
+    padding: 6px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    box-shadow: 0 2px 6px rgba(15,23,42,.05);
+  }
+  .tb-grp {
+    display: inline-flex;
+    gap: 2px;
+    padding-right: 6px;
+    margin-right: 3px;
+    border-right: 1px solid #cbd5e1;
+  }
+  .tb-grp:last-child { border-right: none; padding-right: 0; margin-right: 0; margin-left: auto; }
+  .tb-btn {
+    height: 27px;
+    min-width: 27px;
+    padding: 0 7px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #1e293b;
+    cursor: pointer;
+  }
+  .tb-btn.active { background: #dbeafe; border-color: #60a5fa; color: #1e40af; }
+
+  .editor {
+    border: 1px solid #cbd5e1;
+    border-radius: 0 0 8px 8px;
+    padding: 14px;
+    background: #fff;
+    font-size: 13.5px;
+    line-height: 1.6;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+  .editor mark.kw-hl {
+    background: #fef08a;
+    color: #713f12;
+    padding: 0 2px;
+    border-radius: 3px;
+  }
+  .editor h2 {
+    font-size: 17px;
+    margin: 12px 0 6px;
+    color: #1c3d5a;
+  }
+  .editor p { margin: 0 0 9px; color: #334155; }
+
+  /* Selected figure + inline edit panel */
+  .fig-selected {
+    position: relative;
+    width: 75%;
+    margin: 12px auto 6px;
+    padding: 6px;
+    border: 2px solid #0f766e;
+    border-radius: 10px;
+    background: #f0fdfa;
+    text-align: center;
+  }
+  .fig-selected img {
+    width: 100%;
+    max-height: 210px;
+    object-fit: cover;
+    border-radius: 6px;
+    display: block;
+  }
+  .fig-selected figcaption {
+    font-size: 12px;
+    color: #475569;
+    font-style: italic;
+    margin-top: 5px;
+  }
+  .fig-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(15, 118, 110, 0.92);
+    color: #fff;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .img-inspector {
+    margin: 6px auto 12px;
+    border: 1px solid #99f6e4;
+    background: #fff;
+    border-radius: 10px;
+    padding: 11px 12px;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
+    font-size: 12px;
+  }
+  .ins-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+    font-weight: 700;
+    color: #0f766e;
+  }
+  .ins-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  @media (max-width: 600px) { .ins-grid { grid-template-columns: 1fr; } }
+  label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #334155;
+    margin: 0 0 3px;
+  }
+  input[type="text"], textarea {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #0f172a;
+    background: #fff;
+    font-family: inherit;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .seg button {
+    border: none;
+    border-right: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .seg button:last-child { border-right: none; }
+  .seg button.active { background: #1c3d5a; color: #fff; }
+  .ins-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+  }
+  .editor-stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: #475569;
+    margin-top: 7px;
+  }
+
+  /* SEO density comparison card */
+  .seo-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 640px) { .seo-compare { grid-template-columns: 1fr; } }
+  .cmp-box {
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+  }
+  .cmp-old { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+  .cmp-new { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+  .cmp-box > b:first-child { display: block; margin-bottom: 3px; }
+
+  /* Sidebar inline Media Library / Quick Picker */
+  .cover-preview {
+    width: 100%;
+    aspect-ratio: 16/9;
+    object-fit: cover;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    display: block;
+    margin-bottom: 7px;
+  }
+  .drop-zone {
+    border: 1.5px dashed #0f766e;
+    background: #f0fdfa;
+    color: #115e59;
+    border-radius: 8px;
+    padding: 9px;
+    text-align: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    margin-bottom: 9px;
+  }
+  .m-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .m-tab {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    border-radius: 6px;
+    padding: 5px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .m-tab.active { background: #1c3d5a; border-color: #1c3d5a; color: #fff; }
+  .search-row { display: flex; gap: 5px; margin-bottom: 6px; }
+  .ext-links {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+    font-size: 10.5px;
+  }
+  .ext-links a {
+    text-decoration: none;
+    color: #1c3d5a;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  .m-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    max-height: 290px;
+    overflow-y: auto;
+  }
+  .m-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 7px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .m-card img {
+    width: 100%;
+    aspect-ratio: 16/11;
+    object-fit: cover;
+    display: block;
+    background: #e2e8f0;
+  }
+  .m-cap {
+    font-size: 10px;
+    color: #334155;
+    padding: 3px 5px 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .m-acts {
+    display: flex;
+    gap: 3px;
+    padding: 0 4px 4px;
+  }
+  .m-acts button {
+    flex: 1;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #1e293b;
+    border-radius: 4px;
+    padding: 3px 2px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .m-acts button.is-cover { background: #1c3d5a; border-color: #1c3d5a; color: #fff; }
+  .m-acts button.is-ins { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .note-box {
+    font-size: 11px;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="banner">
+  <div>
+    <h1>Mockup: Khu vực Kho ảnh trực tiếp &amp; Chỉnh sửa ảnh trong bài (/quan-tri)</h1>
+    <p>Thiết kế dùng đúng dữ liệu bài <b>"Cách chọn cát vệ sinh cho mèo"</b> (1.153 từ, 7 lần từ khóa 5 tiếng).</p>
+  </div>
+  <span class="pill-tag">Đề xuất trước khi code</span>
+</div>
+
+<div class="layout">
+  <!-- CỘT CHÍNH: TRÌNH SOẠN THẢO NÂNG CẤP -->
+  <div>
+    <div class="card">
+      <div class="card-head">
+        <span>1. Nội dung bài viết</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span style="font-size:11px;color:#15803d;font-weight:600;">Đã tự lưu nháp cục bộ 11:44</span>
+          <button type="button" class="btn btn-teal">AI Tạo từ Link</button>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="tb-grp">
+          <button type="button" class="tb-btn" title="Hoàn tác">↶</button>
+          <button type="button" class="tb-btn" title="Làm lại">↷</button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" class="tb-btn"><b>B</b></button>
+          <button type="button" class="tb-btn"><i>I</i></button>
+          <button type="button" class="tb-btn"><u>U</u></button>
+          <button type="button" class="tb-btn"><s>S</s></button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" class="tb-btn">H2</button>
+          <button type="button" class="tb-btn">H3</button>
+          <button type="button" class="tb-btn">P</button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" class="tb-btn">&bull; List</button>
+          <button type="button" class="tb-btn">1. List</button>
+          <button type="button" class="tb-btn" title="Trích dẫn">&ldquo;&rdquo;</button>
+          <button type="button" class="tb-btn" title="Đường kẻ">&mdash;</button>
+          <button type="button" class="tb-btn" title="Chèn bảng">Bảng</button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" class="tb-btn">Link</button>
+          <button type="button" class="tb-btn">SP</button>
+          <button type="button" class="tb-btn active" title="Tô sáng từ khóa">Tô từ khóa</button>
+          <button type="button" class="tb-btn" title="Xem mã HTML">&lt;/&gt;</button>
+          <button type="button" class="tb-btn">Phóng to</button>
+        </div>
+      </div>
+
+      <div class="editor">
+        <p>Việc tìm kiếm loại <mark class="kw-hl">cát vệ sinh cho mèo</mark> ưng ý tưởng chừng đơn giản nhưng lại khiến không ít "Sen" phải đau đầu đổi qua nhiều thương hiệu khác nhau.</p>
+        <h2>Các loại <mark class="kw-hl">cát vệ sinh cho mèo</mark> phổ biến hiện nay</h2>
+
+        <!-- Ảnh đang được bấm chọn để chỉnh sửa -->
+        <figure class="fig-selected">
+          <span class="fig-badge">Đang chọn ảnh · Bấm để sửa</span>
+          <img src="../../assets/images/blog/cach-day-meo-di-ve-sinh-dung-cho-don-gian.webp" alt="cát vệ sinh cho mèo ít bụi">
+          <figcaption>Cát vệ sinh cho mèo dạng đậu nành ít bụi, vón cục tốt và dễ dọn dẹp mỗi ngày.</figcaption>
+        </figure>
+
+        <p><b>Ưu điểm:</b> Tốc độ vón cục nhanh và chắc chắn, khả năng khóa mùi khá tốt.</p>
+      </div>
+
+      <!-- Thanh chỉnh sửa ảnh nổi bên ngoài khung cuộn để không bị cắt -->
+      <div class="img-inspector" style="margin:10px 0 0;">
+        <div class="ins-head">
+          <span>Chỉnh sửa ảnh trong bài (hiện khi bấm vào ảnh)</span>
+          <span style="font-size:10.5px;color:#475569;font-weight:600;">Lưu vào &lt;figure&gt; chuẩn SEO (qua sanitizeHtml)</span>
+        </div>
+        <div class="ins-grid">
+          <div>
+            <label>Tên / Alt text ảnh (SEO — nên chứa từ khóa)</label>
+            <input type="text" value="cát vệ sinh cho mèo ít bụi">
+          </div>
+          <div>
+            <label>Nội dung chú thích phía dưới ảnh (Caption)</label>
+            <input type="text" value="Cát vệ sinh cho mèo dạng đậu nành ít bụi, vón cục tốt và dễ dọn dẹp mỗi ngày.">
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+          <div>
+            <label>Kích thước hiển thị</label>
+            <div class="seg">
+              <button type="button">50%</button>
+              <button type="button" class="active">75%</button>
+              <button type="button">100%</button>
+            </div>
+          </div>
+          <div>
+            <label>Căn lề</label>
+            <div class="seg">
+              <button type="button">Trái</button>
+              <button type="button" class="active">Giữa</button>
+              <button type="button">Phải</button>
+            </div>
+          </div>
+        </div>
+        <div class="ins-foot">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" style="padding:5px 10px;font-size:11px;">Áp dụng</button>
+            <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;">Đặt làm ảnh bìa</button>
+            <button type="button" class="btn btn-outline" style="padding:5px 9px;font-size:11px;">Đổi ảnh</button>
+            <button type="button" class="btn btn-outline" style="padding:5px 8px;font-size:11px;" title="Đưa lên">&uarr;</button>
+            <button type="button" class="btn btn-outline" style="padding:5px 8px;font-size:11px;" title="Đưa xuống">&darr;</button>
+          </div>
+          <button type="button" class="btn btn-danger" style="padding:5px 9px;font-size:11px;">Xóa ảnh</button>
+        </div>
+      </div>
+
+      <div class="editor-stats">
+        <span>Số từ: 1.153 &middot; H2/H3: 9 &middot; Link nội bộ: 10 &middot; <b>Ảnh: 1</b> &middot; Từ khóa: 7 lần</span>
+        <span>~6 phút đọc &middot; Nhấn trực tiếp vào <b>ảnh</b> hoặc <b>link</b> trong bài để sửa</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span>2. Xử lý cảnh báo Mật độ từ khóa (7 lần / 1.153 từ — cụm 5 tiếng)</span>
+        <span class="pill-tag">Điểm SEO: 98/100</span>
+      </div>
+      <div class="seo-compare">
+        <div class="cmp-box cmp-old">
+          <b>Hiện tại (thang Yoast tiếng Anh)</b>
+          <code>(7 × 5 tiếng) / 1.153 = 3.04%</code> &rarr; báo vàng <i>"hơi cao"</i> dù 1.153 từ lặp cụm 5 tiếng 7 lần (cách ~165 từ/lần) thực tế rất tự nhiên.
+        </div>
+        <div class="cmp-box cmp-new">
+          <b>Đề xuất cho tiếng Việt</b>
+          Tính <b>mật độ thực theo số lần xuất hiện</b>: <code>7 lần / 1.153 từ = 1 lần / 165 từ</code> (chuẩn xanh) + thêm nút <b>Tô sáng từ khóa</b> ngay trong bài để dễ rà khi lặp quá dày.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CỘT PHẢI: ẢNH ĐẠI DIỆN + KHO ẢNH TRỰC TIẾP TRÊN TRANG -->
+  <div>
+    <div class="card" style="padding:13px;">
+      <div class="card-head" style="margin-bottom:8px;padding-bottom:7px;">
+        <span>Ảnh đại diện (Featured Image)</span>
+      </div>
+      <img class="cover-preview" src="../../assets/images/blog/cach-day-meo-di-ve-sinh-dung-cho-don-gian.webp" alt="Ảnh bìa mẫu">
+      <input type="text" value="cát vệ sinh cho mèo ít bụi" placeholder="Alt text ảnh bìa (chứa từ khóa)">
+      <div style="display:flex;gap:6px;margin-top:6px;">
+        <button type="button" class="btn btn-outline" style="flex:1;padding:5px 8px;font-size:11px;">Tải ảnh khác</button>
+        <button type="button" class="btn btn-danger" style="padding:5px 8px;font-size:11px;">Gỡ</button>
+      </div>
+    </div>
+
+    <div class="card" style="padding:13px;">
+      <div class="card-head" style="margin-bottom:8px;padding-bottom:7px;">
+        <span>Kho ảnh nhanh (Chèn trực tiếp)</span>
+      </div>
+
+      <div class="drop-zone">Kéo thả ảnh vào đây / bấm để tải lên (tự nén WebP)</div>
+
+      <div class="m-tabs">
+        <button type="button" class="m-tab active">Miễn phí</button>
+        <button type="button" class="m-tab">Đã tải (D1)</button>
+        <button type="button" class="m-tab">SP Shop</button>
+      </div>
+
+      <div class="search-row">
+        <input type="text" value="cat litter box">
+        <button type="button" class="btn btn-primary" style="padding:5px 10px;">Tìm</button>
+      </div>
+
+      <div class="ext-links">
+        <a href="https://www.google.com/search?tbm=isch&tbs=sur:cl&q=cat+litter+box" target="_blank" rel="noopener">Google miễn phí</a>
+        <a href="https://www.pexels.com/search/cat%20litter%20box/" target="_blank" rel="noopener">Pexels</a>
+        <a href="https://unsplash.com/s/photos/cat-litter" target="_blank" rel="noopener">Unsplash</a>
+      </div>
+
+      <div class="m-grid">
+        <div class="m-card">
+          <img src="../../assets/images/blog/cach-day-meo-di-ve-sinh-dung-cho-don-gian.webp" alt="Mèo đi vệ sinh">
+          <div class="m-cap">Mèo &amp; khay vệ sinh</div>
+          <div class="m-acts">
+            <button type="button" class="is-cover">Bìa</button>
+            <button type="button" class="is-ins">+ Chèn</button>
+          </div>
+        </div>
+        <div class="m-card">
+          <img src="../../assets/images/blog/cach-khu-mui-hoi-cho-meo.webp" alt="Khử mùi mèo">
+          <div class="m-cap">Khử mùi chậu cát mèo</div>
+          <div class="m-acts">
+            <button type="button">Bìa</button>
+            <button type="button">+ Chèn</button>
+          </div>
+        </div>
+        <div class="m-card">
+          <img src="../../assets/images/blog/cach-giup-cho-meo-song-hoa-thuan.webp" alt="Mèo dễ thương">
+          <div class="m-cap">Không gian nuôi mèo</div>
+          <div class="m-acts">
+            <button type="button">Bìa</button>
+            <button type="button">+ Chèn</button>
+          </div>
+        </div>
+        <div class="m-card">
+          <img src="../../assets/images/products/vn-11134207-81ztc-mspacuh1296wc3.jpg" alt="Túi hốt phân">
+          <div class="m-cap">Combo 50 túi hốt phân</div>
+          <div class="m-acts">
+            <button type="button">Bìa</button>
+            <button type="button">+ Chèn</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="note-box">
+        Bấm <b>Bìa</b> để đặt làm Ảnh đại diện &middot; Bấm <b>+ Chèn</b> để thả thẳng ảnh kèm Alt &amp; chú thích vào đúng vị trí con trỏ trong bài.
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
