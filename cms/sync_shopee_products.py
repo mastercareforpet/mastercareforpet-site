@@ -1,4 +1,4 @@
-"""Synchronize MasterCare For Pet 5-category catalog, 53 detail pages, header menus, and search."""
+"""Synchronize MasterCare For Pet catalog, detail pages, header menus, and search."""
 
 from __future__ import annotations
 
@@ -108,12 +108,15 @@ def parse_shopee_items(raw_items: list[dict]) -> list[dict]:
         if "Thư Cảm Ơn" in " ".join(lines):
             continue
 
-        title = lines[0]
+        title = next(
+            (ln for ln in lines if not re.fullmatch(r"\d+(?:\.\d+)?", ln)),
+            lines[0],
+        )
         sale_str = ""
         pct = 0
         sold_text = ""
         for ln in lines:
-            if re.fullmatch(r"[\d.]+", ln) and not sale_str:
+            if re.fullmatch(r"\d{1,3}(?:\.\d{3})+|\d{4,}", ln) and not sale_str:
                 sale_str = ln
             elif re.fullmatch(r"-\d+%", ln):
                 pct = int(ln[1:-1])
@@ -273,10 +276,10 @@ def pick_home_featured(all_items: list[dict], per_group: int = 4) -> list[dict]:
     return selected
 
 
-def build_product_submenu_items(prefix: str, is_mobile: bool) -> str:
+def build_product_submenu_items(prefix: str, is_mobile: bool, total_count: int) -> str:
     """Build grouped sub-menu <li> list under Sản phẩm for desktop dropdown and mobile drawer."""
     li_items = [
-        ("shop.html", "Tất cả sản phẩm (53)", "menu-item-all-products"),
+        ("shop.html", f"Tất cả sản phẩm ({total_count})", "menu-item-all-products"),
         ("shop.html?cat=sua-tam-nuoc-hoa", "Sữa tắm &amp; Nước hoa", "menu-item-cat-1"),
         ("shop.html?cat=ve-ran-tai-mat", "Ve rận &amp; Tai Mắt", "menu-item-cat-2"),
         ("shop.html?cat=hat-dinh-duong", "Hạt &amp; Dinh dưỡng", "menu-item-cat-3"),
@@ -293,7 +296,7 @@ def build_product_submenu_items(prefix: str, is_mobile: bool) -> str:
     return "\n".join(out)
 
 
-def update_menus_and_cache_all_43() -> int:
+def update_menus_and_cache_all_43(total_count: int) -> int:
     """Update Sản phẩm dropdown (desktop & mobile) and bump CSS/JS cache busters across all 43 HTML files."""
     desktop_re = re.compile(
         r'(<li id="menu-item-2030"[^>]*><a href="[^"]*" class="nav-top-link">Sản phẩm<i class="icon-angle-down"[^>]*></i></a>\s*<ul class="sub-menu nav-dropdown nav-dropdown-simple">)(.*?)(</ul>\s*</li>)',
@@ -311,10 +314,10 @@ def update_menus_and_cache_all_43() -> int:
         txt = p.read_text(encoding="utf-8")
 
         txt, nd = desktop_re.subn(
-            rf"\1\n{build_product_submenu_items(prefix, is_mobile=False)}\n\3", txt, count=1
+            rf"\1\n{build_product_submenu_items(prefix, is_mobile=False, total_count=total_count)}\n\3", txt, count=1
         )
         txt, nm = mobile_re.subn(
-            rf"\1\n{build_product_submenu_items(prefix, is_mobile=True)}\n\3", txt, count=1
+            rf"\1\n{build_product_submenu_items(prefix, is_mobile=True, total_count=total_count)}\n\3", txt, count=1
         )
         assert nd == 1 and nm == 1, f"Menu pattern mismatch in {p} (desktop={nd}, mobile={nm})"
 
@@ -392,7 +395,7 @@ def _relativize_for_subdir(fragment: str) -> str:
 
 
 def generate_product_pages(all_items: list[dict]) -> int:
-    """Generate 53 SEO product pages in san-pham/<slug>.html from updated tin-tuc.html shell."""
+    """Generate SEO product pages in san-pham/<slug>.html from updated tin-tuc.html shell."""
     PRODUCTS_HTML_DIR.mkdir(parents=True, exist_ok=True)
     # Remove any stale files if slugs changed
     expected_names = {f"{it['slug']}.html" for it in all_items}
@@ -552,11 +555,11 @@ def main() -> None:
         items = json.loads(CATALOG_JSON.read_text(encoding="utf-8"))
 
     # 1. Update menus & cache busters on all 43 files first (including tin-tuc.html)
-    bumped = update_menus_and_cache_all_43()
-    # 2. Patch shop.html and index.html with all 53 products across 5 groups
+    bumped = update_menus_and_cache_all_43(len(items))
+    # 2. Patch shop.html and index.html with all products across 5 groups
     patch_shop_html(items)
     patch_index_html(items)
-    # 3. Generate 53 standalone product pages from updated tin-tuc.html shell
+    # 3. Generate standalone product pages from updated tin-tuc.html shell
     n_pages = generate_product_pages(items)
     # 4. Update site search items + SEO sitemap slugs
     update_site_cta_search(items)

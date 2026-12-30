@@ -15,8 +15,9 @@ DEFAULT_AGENTS_MD = """# AI Agent Onboarding Protocol (READ FIRST)
 Before scanning files, answering questions about this codebase, or modifying code, **every AI agent MUST read these files in order**:
 
 1. **`.ai/STATE.md`** — Hot-state handoff (<100 lines): latest commit, current session changes, test verification, and next tasks.
-2. **`.ai/checkpoints/PROJECT_STATE.json`** — Compact architecture snapshot (~1.5k tokens), core file map, guided tour, and local `codegraph` AST commands (`codegraph callers/callees/impact <symbol>`). **Do NOT blindly read all repository files or large asset/data bundles.**
-3. **`.ai/MAP.html`** — Interactive feature checklist (`DEFAULT_TASKS` + `ROADMAP_VERSION`) and repository tree.
+2. **`.ai/REGRESSION_GUARDS.md`** — Persistent bug ledger: user-reported fixes, root causes, and invariants that must not regress.
+3. **`.ai/checkpoints/PROJECT_STATE.json`** — Compact architecture snapshot (~1.5k tokens), core file map, guided tour, and local `codegraph` AST commands (`codegraph callers/callees/impact <symbol>`). **Do NOT blindly read all repository files or large asset/data bundles.**
+4. **`.ai/MAP.html`** — Interactive feature checklist (`DEFAULT_TASKS` + `ROADMAP_VERSION`) and repository tree.
 
 ## Mandatory Repo Hygiene Rules
 - **AI workspace isolation**: Store ALL plans, specs, mockups, and checkpoints strictly inside `.ai/` (`plans/`, `specs/`, `sketches/`, `checkpoints/`). Never drop AI markdown/HTML files in repo root or `docs/`.
@@ -97,14 +98,14 @@ def main():
 
     state = {
         "project": "mastercareforpet-site",
-        "description": "MasterCare For Pet — static multipage site (WordPress/Flatsome export) + Cloudflare Worker CMS (D1-backed) serving main.mastercareforpet.com",
+        "description": "MasterCare For Pet — static multipage site + Cloudflare Worker CMS (D1-backed); no WordPress runtime.",
         "git_commit": commit,
         "git_commit_short": commit_short,
         "codegraph": cg,
         "architecture_layers": [
             {
                 "layer": "static-site",
-                "desc": "18 root *.html + 25 unique posts/*.html + 53 product pages san-pham/*.html = 96 HTML files. Unified search, Zalo quick-order, 5-group ?cat= tabs via assets/js/site-cta.js; rebuilt by cms/sync_shopee_products.py & cms/build_news_and_posts.py.",
+                "desc": "18 root *.html + 25 unique posts/*.html + product pages san-pham/*.html. Unified search, Zalo quick-order, 5-group ?cat= tabs via assets/js/site-cta.js; rebuilt by cms/sync_shopee_products.py & cms/build_news_and_posts.py.",
             },
             {
                 "layer": "header-fix-override",
@@ -122,7 +123,7 @@ def main():
         "guided_tour": [
             "1. cms/wrangler.toml — deploy target name MUST stay 'mastercareforpet-site' (existing worker bound to main.mastercareforpet.com custom domain). Deploy: cd cms && npx wrangler deploy (with ../.env.cf loaded).",
             "2. cms/src/index.js & seo-routes.js — CMS auth, posts CRUD/draft/preview, D1 media upload, Zalo/Shopee click stats, leads, /sitemap.xml & 301 redirects.",
-            "3. cms/sync_shopee_products.py & cms/product_descriptions.py — generates 5-group catalog grids on index.html/shop.html, 53 local san-pham/*.html pages, header Sản phẩm dropdown, STATIC_SEARCH_ITEMS & cms/src/product-slugs.js.",
+            "3. cms/sync_shopee_products.py & cms/product_descriptions.py — generates 5-group catalog grids on index.html/shop.html, local san-pham/*.html pages, header Sản phẩm dropdown, STATIC_SEARCH_ITEMS & cms/src/product-slugs.js.",
             "4. cms/build_news_and_posts.py & cms/blog_articles_data.py — Option B news hubs (tin-tuc, kien-thuc-ve-thu-cung, bi-quyet-cham-soc), 25 unique posts/*.html articles, and rebuilds cms/src/post-shell.js via build_post_shell.py.",
             "5. assets/css/header-fix.css & assets/js/site-cta.js — responsive UI overrides, product/news styling, search modal, Zalo CTA & ?cat= filter (bump ?v= across HTML files on edits).",
             "6. .ai/checkpoints/diagrams/mastercare-architecture.html — validated Archify showcase architecture diagram of the 4-layer stack.",
@@ -134,12 +135,12 @@ def main():
             "codegraph status .",
         ],
         "security_notes": [
-            "mastercareforpet.com (original WordPress, NOT this repo) is actively compromised: spam SEO casino posts dated up to 2026-11-21, fake admin account 'administrator1' hidden via CSS 'tr#user-52{display:none!important}', hidden-link cloaking to celsius-casino.pro, rogue Google Ads tag AW-16763836858. User decided NOT to touch that WordPress install; this repo/Worker is fully independent (no DB link to WordPress).",
+            "This repo deploys a static multipage site and Cloudflare Worker CMS; WordPress is not a runtime dependency.",
             ".env.cf holds real Cloudflare account id + API token — gitignored, never print/commit.",
         ],
         "do_not_read_bulk": [
             "posts/*.html (25 unique static articles — inspect via targeted grep or cms/blog_articles_data.py)",
-            "san-pham/*.html (53 product pages — generated from cms/sync_shopee_products.py & cms/shopee-products.json)",
+            "san-pham/*.html (product pages — generated from cms/sync_shopee_products.py & cms/shopee-products.json)",
             "*.html at repo root (18 pages, Flatsome wrapper ~100-290KB each)",
             ".env.cf",
         ],

@@ -66,59 +66,123 @@
   // 2. Unified Site Search (works across all 43 pages + D1 posts)
   var STATIC_SEARCH_ITEMS = [
     // BEGIN_SHOPEE_SEARCH_ITEMS
-    {"title": "Cần Câu Mèo Dây Thép - Cây Vờn Mèo Lông Vũ Đồ Chơi Cho Mèo Có Chuông Chất Liệu Thép Dẻo", "url": "san-pham/can-cau-meo-day-thep-cay-von-meo-long-vu-do-choi-cho-meo-co-chuong.html", "type": "Phụ kiện", "price": "22.000₫"},
-    {"title": "Khăn Tắm MASTERCARE Dành Cho Chó Mèo Thấm Hút Nhanh Siêu Tiện Dụng Sạch Nước Trên Người Bé 40x30cm (màu ngẫu nhiên)", "url": "san-pham/khan-tam-mastercare-danh-cho-cho-meo-tham-hut-nhanh-sieu-tien-dung.html", "type": "Phụ kiện", "price": "69.000₫"},
-    {"title": "Nhỏ Mắt Chó Mèo Chống Chảy Nước Mắt Ố Lông Mắt Chảy Ghèn Cân Bằng Điều Tiết Tuyến Lệ MASTERCARE", "url": "san-pham/nho-mat-cho-meo-chong-chay-nuoc-mat-o-long-mat-chay-ghen-can-bang.html", "type": "Ve rận & Tai Mắt", "price": "139.000₫"},
-    {"title": "Sữa Tắm Chó Poodle MASTERCARE For Pet Các Loại Bé Lông Màu Khử Mùi Ngừa Ve Rận Lưu Hương", "url": "san-pham/sua-tam-cho-poodle-mastercare-for-pet-cac-loai-be-long-mau-khu-mui.html", "type": "Sữa tắm & Nước hoa", "price": "390.000₫"},
-    {"title": "Hạt Cho Chó MASTERCARE Full Topping Ngon Miệng Dễ Ăn Đầy Đủ Chât Dinh Dưỡng Hết Kén Ăn 500gr", "url": "san-pham/hat-cho-cho-mastercare-full-topping-ngon-mieng-de-an-day-du-chat.html", "type": "Hạt & Dinh dưỡng", "price": "345.000₫"},
-    {"title": "Nước Rửa Tai Cho Chó Mèo - Làm Sạch Tai Ngừa Vi Khuẩn Ve Rận Viêm Tai Khử Mùi Hôi MASTERCARE 100 ML", "url": "san-pham/nuoc-rua-tai-cho-cho-meo-lam-sach-tai-ngua-vi-khuan-ve-ran-viem-tai.html", "type": "Ve rận & Tai Mắt", "price": "139.000₫"},
-    {"title": "Lược Chải Ve rận cho Chó Mèo MASTERCARE Tiện Dụng, Giải Pháp Hiệu Quả Cho Bộ Lông Sạch Khỏe", "url": "san-pham/luoc-chai-ve-ran-cho-cho-meo-mastercare-tien-dung-giai-phap-hieu.html", "type": "Phụ kiện", "price": "19.000₫"},
-    {"title": "Lược chải ve rận cho chó mèo, lược chải lông có nút bấm", "url": "san-pham/luoc-chai-ve-ran-cho-cho-meo-luoc-chai-long-co-nut-bam.html", "type": "Phụ kiện", "price": "19.000₫"},
-    {"title": "Xịt Ve Rận Cấp Tốc Cho Chó Mèo – Ngừa Ghẻ Nấm Da – An Toàn Từ 2 Tháng Tuổi MasterCare Premium", "url": "san-pham/xit-ve-ran-cap-toc-cho-cho-meo-ngua-ghe-nam-da-an-toan-tu-2-thang.html", "type": "Ve rận & Tai Mắt", "price": "151.000₫"},
-    {"title": "Găng Tay Tắm Chó Mèo Silicon Cao Cấp MASTERCARE FOR PET – Tạo Bọt Nhanh, Dễ Vệ Sinh", "url": "san-pham/gang-tay-tam-cho-meo-silicon-cao-cap-mastercare-for-pet-tao-bot.html", "type": "Phụ kiện", "price": "49.000₫"},
     {"title": "Kềm Cắt Móng Chó Mèo MasterCare Tặng Kèm Dũa Siêu Bền Sắc Bén Được Dùng Trong Spa Thú Cưng", "url": "san-pham/kem-cat-mong-cho-meo-mastercare-tang-kem-dua-sieu-ben-sac-ben-duoc.html", "type": "Phụ kiện", "price": "55.000₫"},
+    {"title": "Hạt Cho Chó MASTERCARE Full Topping Ngon Miệng Dễ Ăn Đầy Đủ Chât Dinh Dưỡng Hết Kén Ăn 500gr", "url": "san-pham/hat-cho-cho-mastercare-full-topping-ngon-mieng-de-an-day-du-chat.html", "type": "Hạt & Dinh dưỡng", "price": "344.000₫"},
+    {"title": "Bàn Chải Tắm Silicon MASTERCARE Cho Chó Mèo Bàn Chải Tắm Thú Cưng Cao Cấp Mềm Mại Hàng Chất Lượng", "url": "san-pham/ban-chai-tam-silicon-mastercare-cho-cho-meo-ban-chai-tam-thu-cung.html", "type": "Phụ kiện", "price": "50.000₫"},
+    {"title": "Sữa Tắm Chó Poodle MASTERCARE For Pet Các Loại Bé Lông Màu Khử Mùi Ngừa Ve Rận Lưu Hương", "url": "san-pham/sua-tam-cho-poodle-mastercare-for-pet-cac-loai-be-long-mau-khu-mui.html", "type": "Sữa tắm & Nước hoa", "price": "392.000₫"},
+    {"title": "Lược Chải Lông Chó Mèo MASTERCARE Có Nút Bấm Chống Rối Và Giảm Rụng Lông Gọn Gàng Sạch Sẽ", "url": "san-pham/luoc-chai-long-cho-meo-mastercare-co-nut-bam-chong-roi-va-giam-rung.html", "type": "Phụ kiện", "price": "100.000₫"},
+    {"title": "[Combo 50] Túi Hốt Phân Chó Mèo Cuộn Tiện Lợi Khử Mùi Thân Thiện Môi Trường Túi Đựng Phân Thú Cưng Đi Dạo Dọn Vệ Sinh", "url": "san-pham/combo-50-tui-hot-phan-cho-meo-cuon-tien-loi-khu-mui-than-thien-moi.html", "type": "Phụ kiện", "price": "99.000₫"},
+    {"title": "Khăn Tắm MASTERCARE Dành Cho Chó Mèo Thấm Hút Nhanh Siêu Tiện Dụng Sạch Nước Trên Người Bé 40x30cm (màu ngẫu nhiên)", "url": "san-pham/khan-tam-mastercare-danh-cho-cho-meo-tham-hut-nhanh-sieu-tien-dung.html", "type": "Phụ kiện", "price": "69.000₫"},
+    {"title": "Lược Chải Ve rận cho Chó Mèo MASTERCARE Tiện Dụng, Giải Pháp Hiệu Quả Cho Bộ Lông Sạch Khỏe", "url": "san-pham/luoc-chai-ve-ran-cho-cho-meo-mastercare-tien-dung-giai-phap-hieu.html", "type": "Phụ kiện", "price": "9.000₫"},
+    {"title": "Lược chải ve rận cho chó mèo, lược chải lông có nút bấm", "url": "san-pham/luoc-chai-ve-ran-cho-cho-meo-luoc-chai-long-co-nut-bam.html", "type": "Phụ kiện", "price": "19.000₫"},
+    {"title": "Xịt Ve Rận Cấp Tốc Cho Chó Mèo – Ngừa Ghẻ Nấm Da – An Toàn Từ 2 Tháng Tuổi MasterCare Premium", "url": "san-pham/xit-ve-ran-cap-toc-cho-cho-meo-ngua-ghe-nam-da-an-toan-tu-2-thang.html", "type": "Ve rận & Tai Mắt", "price": "150.000₫"},
+    {"title": "Găng Tay Tắm Chó Mèo Silicon Cao Cấp MASTERCARE FOR PET – Tạo Bọt Nhanh, Dễ Vệ Sinh", "url": "san-pham/gang-tay-tam-cho-meo-silicon-cao-cap-mastercare-for-pet-tao-bot.html", "type": "Phụ kiện", "price": "50.000₫"},
     {"title": "Snack Xương Gặm Sạch Răng Chó Mèo - Bổ Sung Dinh Dưỡng", "url": "san-pham/snack-xuong-gam-sach-rang-cho-meo-bo-sung-dinh-duong.html", "type": "Bánh thưởng & Sấy khô", "price": "55.000₫"},
     {"title": "Gan Bò Sấy Khô Chó Mèo Chống Kén Ăn Đẹp Da Giảm Rụng Lông Sáng Mắt Tốt Tim Mạch MASTERCARE 90g", "url": "san-pham/gan-bo-say-kho-cho-meo-chong-ken-an-dep-da-giam-rung-long-sang-mat.html", "type": "Bánh thưởng & Sấy khô", "price": "110.000₫"},
     {"title": "Hạt Cho Chó Tập Ăn Full Topping Ngon Miệng Dễ Ăn Đầy Đủ Chất Dinh Dưỡng 500g Master Care For Pet", "url": "san-pham/hat-cho-cho-tap-an-full-topping-ngon-mieng-de-an-day-du-chat-dinh.html", "type": "Hạt & Dinh dưỡng", "price": "90.000₫"},
-    {"title": "Hạt cho chó Poodle 500g Mix nhiều loại thịt - Hạt Cao Cấp Bổ Sung Chất Dinh Dưỡng đầy đủ cho Chó", "url": "san-pham/hat-cho-cho-poodle-500g-mix-nhieu-loai-thit-hat-cao-cap-bo-sung.html", "type": "Hạt & Dinh dưỡng", "price": "135.000₫"},
-    {"title": "[Tặng Dầu Cá 100ml] Hạt cho Chó 2.7kg Thức Ăn Mix nhiều loại topping, giàu dinh dưỡng - MASTERCARE", "url": "san-pham/tang-dau-ca-100ml-hat-cho-cho-2-7kg-thuc-an-mix-nhieu-loai-topping.html", "type": "Hạt & Dinh dưỡng", "price": "280.000₫"},
-    {"title": "Sữa Tắm Cho Chó Ngăn Ngừa Ve Ghẻ Nấm Khử Mùi Hôi Và Làm Mượt Lông Lưu Hương 7 Ngày MASTERCARE 250 ML", "url": "san-pham/sua-tam-cho-cho-ngan-ngua-ve-ghe-nam-khu-mui-hoi-va-lam-muot-long.html", "type": "Sữa tắm & Nước hoa", "price": "130.000₫"},
-    {"title": "Dầu Cá Hồi Chó Mèo Giảm Rụng Lông Đẹp Da Ăn Ngon Bổ Não Bổ Sung Canxi Chắc Xương MasterCare 50ML", "url": "san-pham/dau-ca-hoi-cho-meo-giam-rung-long-dep-da-an-ngon-bo-nao-bo-sung.html", "type": "Hạt & Dinh dưỡng", "price": "109.000₫"},
-    {"title": "Nước Hoa Cho Chó Mèo Cao Cấp Thơm Lâu Khử Mùi Tốt Không Gây Dị Ứng MASTERCARE 20ml", "url": "san-pham/nuoc-hoa-cho-cho-meo-cao-cap-thom-lau-khu-mui-tot-khong-gay-di-ung.html", "type": "Sữa tắm & Nước hoa", "price": "178.000₫"},
+    {"title": "Hạt cho chó Poodle 500g Mix nhiều loại thịt - Hạt Cao Cấp Bổ Sung Chất Dinh Dưỡng đầy đủ cho Chó", "url": "san-pham/hat-cho-cho-poodle-500g-mix-nhieu-loai-thit-hat-cao-cap-bo-sung.html", "type": "Hạt & Dinh dưỡng", "price": "136.000₫"},
+    {"title": "[Tặng Dầu Cá 100ml] Hạt cho Chó 2.7kg Thức Ăn Mix nhiều loại topping, giàu dinh dưỡng - MASTERCARE", "url": "san-pham/tang-dau-ca-100ml-hat-cho-cho-2-7kg-thuc-an-mix-nhieu-loai-topping.html", "type": "Hạt & Dinh dưỡng", "price": "279.000₫"},
+    {"title": "Sữa Tắm Cho Chó Ngăn Ngừa Ve Ghẻ Nấm Khử Mùi Hôi Và Làm Mượt Lông Lưu Hương 7 Ngày MASTERCARE 250 ML", "url": "san-pham/sua-tam-cho-cho-ngan-ngua-ve-ghe-nam-khu-mui-hoi-va-lam-muot-long.html", "type": "Sữa tắm & Nước hoa", "price": "280.000₫"},
+    {"title": "Dầu Cá Hồi Chó Mèo Giảm Rụng Lông Đẹp Da Ăn Ngon Bổ Não Bổ Sung Canxi Chắc Xương MasterCare 50ML", "url": "san-pham/dau-ca-hoi-cho-meo-giam-rung-long-dep-da-an-ngon-bo-nao-bo-sung.html", "type": "Hạt & Dinh dưỡng", "price": "108.000₫"},
+    {"title": "Nước Hoa Cho Chó Mèo Cao Cấp Thơm Lâu Khử Mùi Tốt Không Gây Dị Ứng MASTERCARE 20ml", "url": "san-pham/nuoc-hoa-cho-cho-meo-cao-cap-thom-lau-khu-mui-tot-khong-gay-di-ung.html", "type": "Sữa tắm & Nước hoa", "price": "180.000₫"},
     {"title": "Serum Dưỡng Lông Chó Mèo MASTERCARE Khử Mùi Tốt Giúp Phục Hồi Lông Bị Hư Tổn Thơm Lâu Mềm Mượt", "url": "san-pham/serum-duong-long-cho-meo-mastercare-khu-mui-tot-giup-phuc-hoi-long.html", "type": "Sữa tắm & Nước hoa", "price": "165.000₫"},
     {"title": "Xịt Khử Mùi Diệt Khuẩn (100ml) Vệ Sinh Mùi Hôi, Chỗ Ở Của Thú Cưng MASTERCARE FOR PET", "url": "san-pham/xit-khu-mui-diet-khuan-100ml-ve-sinh-mui-hoi-cho-o-cua-thu-cung.html", "type": "Ve rận & Tai Mắt", "price": "83.000₫"},
-    {"title": "Xịt Thơm Miệng Khử Mùi Hôi Giúp Răng Miệng Chó Mèo Luôn Thơm Mát Thoải Mái MASTERCARE For Pet 50 ML", "url": "san-pham/xit-thom-mieng-khu-mui-hoi-giup-rang-mieng-cho-meo-luon-thom-mat.html", "type": "Ve rận & Tai Mắt", "price": "98.000₫"},
+    {"title": "Xịt Thơm Miệng Khử Mùi Hôi Giúp Răng Miệng Chó Mèo Luôn Thơm Mát Thoải Mái MASTERCARE For Pet 50 ML", "url": "san-pham/xit-thom-mieng-khu-mui-hoi-giup-rang-mieng-cho-meo-luon-thom-mat.html", "type": "Ve rận & Tai Mắt", "price": "100.000₫"},
     {"title": "Lòng Đỏ Trứng Sấy Khô Cho Mèo Chó MASTERCARE Hỗ Trợ Dinh Dưỡng Cho Thú Cưng Ăn Vặt 90G", "url": "san-pham/long-do-trung-say-kho-cho-meo-cho-mastercare-ho-tro-dinh-duong-cho.html", "type": "Bánh thưởng & Sấy khô", "price": "98.000₫"},
     {"title": "Gan Gà Viên Sấy Khô Chó Mèo Chống Kén Ăn Đẹp Da Giảm Rụng Lông Sáng Mắt Tốt Tim Mạch MASTERCARE 90g", "url": "san-pham/gan-ga-vien-say-kho-cho-meo-chong-ken-an-dep-da-giam-rung-long-sang.html", "type": "Bánh thưởng & Sấy khô", "price": "109.000₫"},
     {"title": "Gan Vịt Sấy Khô Cho Mèo Chó MASTERCARE Thực Phẩm Tiện Lợi Hỗ Trợ Dinh Dưỡng Cho Thú Cưng 90G", "url": "san-pham/gan-vit-say-kho-cho-meo-cho-mastercare-thuc-pham-tien-loi-ho-tro.html", "type": "Bánh thưởng & Sấy khô", "price": "110.000₫"},
     {"title": "Hạt Cho Mèo Con Dễ Tiêu Hóa Tăng Cường Miễn Dịch Giàu Canxi Phát Triển Toàn Diện MasterCare 500g", "url": "san-pham/hat-cho-meo-con-de-tieu-hoa-tang-cuong-mien-dich-giau-canxi-phat.html", "type": "Hạt & Dinh dưỡng", "price": "99.000₫"},
-    {"title": "Gà Sấy Khô Cho Mèo MASTERCARE Hỗ Trợ Dinh Dưỡng, Giàu Đạm, Dễ Tiêu Hoá Cho Thú Cưng 90G", "url": "san-pham/ga-say-kho-cho-meo-mastercare-ho-tro-dinh-duong-giau-dam-de-tieu.html", "type": "Bánh thưởng & Sấy khô", "price": "109.000₫"},
-    {"title": "Gà Sấy Khô Cho Chó Mèo MASTERCARE - Thực Phẩm Hỗ Trợ Dinh Dưỡng, Huấn Luyện Cho Thú Cưng 90G", "url": "san-pham/ga-say-kho-cho-cho-meo-mastercare-thuc-pham-ho-tro-dinh-duong-huan.html", "type": "Bánh thưởng & Sấy khô", "price": "551.000₫"},
-    {"title": "Xịt Ve,Ghẻ,Nấm,Rận Chó Mèo MASTERCARE Giúp Bé Luôn Khỏe Mạnh Ngăn Ngừa Các Bệnh Về Da Và Nơi Ở 100ml", "url": "san-pham/xit-ve-ghe-nam-ran-cho-meo-mastercare-giup-be-luon-khoe-manh-ngan.html", "type": "Ve rận & Tai Mắt", "price": "139.000₫"},
-    {"title": "Sữa Tắm Chó Hương LEO Khử Mùi Hôi Thơm Mát Ngăn Ngừa Ve Ghẻ Nấm Lưu Hương Lâu Mềm Mượt MASTERCARE", "url": "san-pham/sua-tam-cho-huong-leo-khu-mui-hoi-thom-mat-ngan-ngua-ve-ghe-nam-luu.html", "type": "Sữa tắm & Nước hoa", "price": "279.000₫"},
+    {"title": "Gà Sấy Khô Cho Mèo MASTERCARE Hỗ Trợ Dinh Dưỡng, Giàu Đạm, Dễ Tiêu Hoá Cho Thú Cưng 90G", "url": "san-pham/ga-say-kho-cho-meo-mastercare-ho-tro-dinh-duong-giau-dam-de-tieu.html", "type": "Bánh thưởng & Sấy khô", "price": "111.000₫"},
+    {"title": "Gà Sấy Khô Cho Chó Mèo MASTERCARE - Thực Phẩm Hỗ Trợ Dinh Dưỡng, Huấn Luyện Cho Thú Cưng 90G", "url": "san-pham/ga-say-kho-cho-cho-meo-mastercare-thuc-pham-ho-tro-dinh-duong-huan.html", "type": "Bánh thưởng & Sấy khô", "price": "546.000₫"},
+    {"title": "Xịt Ve,Ghẻ,Nấm,Rận Chó Mèo MASTERCARE Giúp Bé Luôn Khỏe Mạnh Ngăn Ngừa Các Bệnh Về Da Và Nơi Ở 100ml", "url": "san-pham/xit-ve-ghe-nam-ran-cho-meo-mastercare-giup-be-luon-khoe-manh-ngan.html", "type": "Ve rận & Tai Mắt", "price": "138.000₫"},
+    {"title": "Sữa Tắm Chó Hương LEO Khử Mùi Hôi Thơm Mát Ngăn Ngừa Ve Ghẻ Nấm Lưu Hương Lâu Mềm Mượt MASTERCARE", "url": "san-pham/sua-tam-cho-huong-leo-khu-mui-hoi-thom-mat-ngan-ngua-ve-ghe-nam-luu.html", "type": "Sữa tắm & Nước hoa", "price": "280.000₫"},
     {"title": "Dầu Cá Hồi Chó Mèo Giảm Rụng Lông Đẹp Da Ăn Ngon Bổ Não Bổ Sung Canxi Chắc Xương MasterCare 100 ML", "url": "san-pham/dau-ca-hoi-cho-meo-giam-rung-long-dep-da-an-ngon-bo-nao-bo-sung-2.html", "type": "Hạt & Dinh dưỡng", "price": "79.000₫"},
     {"title": "Dầu Cá Hồi Cho Chó Mèo Hỗ Trợ Đẹp Da Mềm Mượt Chống Rụng Lông Mùi Nồng Giảm Kén Ăn Sáng Mắt 50ML", "url": "san-pham/dau-ca-hoi-cho-cho-meo-ho-tro-dep-da-mem-muot-chong-rung-long-mui.html", "type": "Hạt & Dinh dưỡng", "price": "79.000₫"},
     {"title": "Dầu Cá Hồi cho Chó Mèo Giảm Rụng Lông GYMPET - bổ sung Omega-3 giúp lông mềm mượt hiệu quả nhanh", "url": "san-pham/dau-ca-hoi-cho-cho-meo-giam-rung-long-gympet-bo-sung-omega-3-giup.html", "type": "Hạt & Dinh dưỡng", "price": "79.000₫"},
-    {"title": "Xương Gặm Orgo MASTERCARE For Pet Sạch Răng Thơm Miệng Bổ Sung Canxi Giúp Bé Gặm Khi Nghiến Răng", "url": "san-pham/xuong-gam-orgo-mastercare-for-pet-sach-rang-thom-mieng-bo-sung.html", "type": "Bánh thưởng & Sấy khô", "price": "84.000₫"},
     {"title": "Khăn Tắm Cho Chó Lông Dài Poodle Alaska Husky Samoyed Thấm Hút Nhanh Siêu Nhanh Giảm Thời Gian Sấy (màu ngẫu nhiên)", "url": "san-pham/khan-tam-cho-cho-long-dai-poodle-alaska-husky-samoyed-tham-hut.html", "type": "Phụ kiện", "price": "119.000₫"},
-    {"title": "Viên Nhai Bổ Sung CANXI Cho Chó Mèo – Ngừa Còi Xương, Lên Tai, Liền Xương Nhanh - SUPPER CANXI", "url": "san-pham/vien-nhai-bo-sung-canxi-cho-cho-meo-ngua-coi-xuong-len-tai-lien.html", "type": "Hạt & Dinh dưỡng", "price": "149.000₫"},
+    {"title": "Xương Gặm Orgo MASTERCARE For Pet Sạch Răng Thơm Miệng Bổ Sung Canxi Giúp Bé Gặm Khi Nghiến Răng", "url": "san-pham/xuong-gam-orgo-mastercare-for-pet-sach-rang-thom-mieng-bo-sung.html", "type": "Bánh thưởng & Sấy khô", "price": "86.000₫"},
+    {"title": "Viên Nhai Bổ Sung CANXI Cho Chó Mèo – Ngừa Còi Xương, Lên Tai, Liền Xương Nhanh - SUPPER CANXI", "url": "san-pham/vien-nhai-bo-sung-canxi-cho-cho-meo-ngua-coi-xuong-len-tai-lien.html", "type": "Hạt & Dinh dưỡng", "price": "148.000₫"},
     {"title": "Xịt Ve Rận Cấp Tốc Premium– Diệt Sạch Ve Rận Bọ Chét, An Toàn Cho Thú Cưng và Chủ MasterCare For Pet", "url": "san-pham/xit-ve-ran-cap-toc-premium-diet-sach-ve-ran-bo-chet-an-toan-cho-thu.html", "type": "Ve rận & Tai Mắt", "price": "138.000₫"},
     {"title": "Xịt Ve Rận Cấp Tốc Premium MasterCare – Diệt Sạch Bọ Chét, An Toàn, Hiệu Quả Nhanh, Sạch Môi Trường", "url": "san-pham/xit-ve-ran-cap-toc-premium-mastercare-diet-sach-bo-chet-an-toan.html", "type": "Ve rận & Tai Mắt", "price": "138.000₫"},
-    {"title": "Xịt Ve, Ghẻ, Nấm, Rận Chó Mèo MASTERCARE Ngăn Ngừa Các Bệnh Về Da Và Nơi Ở", "url": "san-pham/xit-ve-ghe-nam-ran-cho-meo-mastercare-ngan-ngua-cac-benh-ve-da-va.html", "type": "Ve rận & Tai Mắt", "price": "139.000₫"},
+    {"title": "Xịt Ve, Ghẻ, Nấm, Rận Chó Mèo MASTERCARE Ngăn Ngừa Các Bệnh Về Da Và Nơi Ở", "url": "san-pham/xit-ve-ghe-nam-ran-cho-meo-mastercare-ngan-ngua-cac-benh-ve-da-va.html", "type": "Ve rận & Tai Mắt", "price": "138.000₫"},
     {"title": "COMBO 2 Chai Xịt Ve Rận Premium 250ml – Diệt Sạch Ve Rận Bọ Chét, An Toàn Cho Thú Cưng và Chủ", "url": "san-pham/combo-2-chai-xit-ve-ran-premium-250ml-diet-sach-ve-ran-bo-chet-an.html", "type": "Ve rận & Tai Mắt", "price": "299.000₫"},
-    {"title": "Bàn Chải Tắm Silicon MASTERCARE Cho Chó Mèo Bàn Chải Tắm Thú Cưng Cao Cấp Mềm Mại Hàng Chất Lượng", "url": "san-pham/ban-chai-tam-silicon-mastercare-cho-cho-meo-ban-chai-tam-thu-cung.html", "type": "Phụ kiện", "price": "49.000₫"},
     {"title": "Lược Chải Ve Chó Mèo MASTERCARE Tiện Dụng, Giải Pháp Hiệu Quả Cho Bộ Lông Sạch Khỏe", "url": "san-pham/luoc-chai-ve-cho-meo-mastercare-tien-dung-giai-phap-hieu-qua-cho-bo.html", "type": "Phụ kiện", "price": "19.000₫"},
-    {"title": "[Combo 50] Túi Hốt Phân Chó Mèo Cuộn Tiện Lợi Khử Mùi Thân Thiện Môi Trường Túi Đựng Phân Thú Cưng Đi Dạo Dọn Vệ Sinh", "url": "san-pham/combo-50-tui-hot-phan-cho-meo-cuon-tien-loi-khu-mui-than-thien-moi.html", "type": "Phụ kiện", "price": "99.000₫"},
-    {"title": "Lược Chải Lông Chó Mèo MASTERCARE Có Nút Bấm Chống Rối Và Giảm Rụng Lông Gọn Gàng Sạch Sẽ", "url": "san-pham/luoc-chai-long-cho-meo-mastercare-co-nut-bam-chong-roi-va-giam-rung.html", "type": "Phụ kiện", "price": "98.000₫"},
+    {"title": "Nhỏ Gáy Diệt Ve Cho Chó Mèo MASTERCARE Cao Cấp Lọ 1cc Hiệu Quả Tức Thì Đánh Bay Ve Ghẻ Cho Thú Cưng", "url": "san-pham/nho-gay-diet-ve-cho-cho-meo-mastercare-cao-cap-lo-1cc-hieu-qua-tuc.html", "type": "Ve rận & Tai Mắt", "price": "140.000₫"},
+    {"title": "Nước Rửa Tai Cho Chó Mèo - Làm Sạch Tai Ngừa Vi Khuẩn Ve Rận Viêm Tai Khử Mùi Hôi MASTERCARE 100 ML", "url": "san-pham/nuoc-rua-tai-cho-cho-meo-lam-sach-tai-ngua-vi-khuan-ve-ran-viem-tai.html", "type": "Ve rận & Tai Mắt", "price": "140.000₫"},
+    {"title": "Nhỏ Mắt Chó Mèo Chống Chảy Nước Mắt Ố Lông Mắt Chảy Ghèn Cân Bằng Điều Tiết Tuyến Lệ MASTERCARE", "url": "san-pham/nho-mat-cho-meo-chong-chay-nuoc-mat-o-long-mat-chay-ghen-can-bang.html", "type": "Ve rận & Tai Mắt", "price": "140.000₫"},
+    {"title": "Nano Canxi Cho Chó Mèo - Bổ sung Canxi, ngừa còi xương, tụt canxi, dựng tai hiệu quả - MasterCare", "url": "san-pham/nano-canxi-cho-cho-meo-bo-sung-canxi-ngua-coi-xuong-tut-canxi-dung.html", "type": "Hạt & Dinh dưỡng", "price": "142.000₫"},
+    {"title": "Nước Lau Sàn Phòng Ngừa Lây Nhiễm Giun Sán Sang Người Kháng Khuẩn Khử Mùi Hôi Chó Mèo 1L MasterCare", "url": "san-pham/nuoc-lau-san-phong-ngua-lay-nhiem-giun-san-sang-nguoi-khang-khuan.html", "type": "Ve rận & Tai Mắt", "price": "134.000₫"},
+    {"title": "Hạt cho Chó Mix nhiều loại Thịt Sấy Giúp Bé Dễ Ăn Giảm Rụng Lông MASTERCARE Premium 500g", "url": "san-pham/hat-cho-cho-mix-nhieu-loai-thit-say-giup-be-de-an-giam-rung-long.html", "type": "Hạt & Dinh dưỡng", "price": "407.000₫"},
+    {"title": "Cần Câu Mèo Dây Thép - Cây Vờn Mèo Lông Vũ Đồ Chơi Cho Mèo Có Chuông Chất Liệu Thép Dẻo", "url": "san-pham/can-cau-meo-day-thep-cay-von-meo-long-vu-do-choi-cho-meo-co-chuong.html", "type": "Phụ kiện", "price": "22.000₫"},
+    {"title": "Sữa Tắm Ngăn Ngừa Ve Ghẻ Nấm Lưu Hương Thơm Lâu Tắm Được Cho Các Dòng Chó MASTERCARE FOR PET 50ML", "url": "san-pham/sua-tam-ngan-ngua-ve-ghe-nam-luu-huong-thom-lau-tam-duoc-cho-cac.html", "type": "Sữa tắm & Nước hoa", "price": "100.000₫"},
+    {"title": "Tinh Dầu Dưỡng Lông Cho Chó Mèo MASTERCARE For Pet Phiên Bản PLUS Giúp Bé Thơm Lâu Cả Tuần 45ML", "url": "san-pham/tinh-dau-duong-long-cho-cho-meo-mastercare-for-pet-phien-ban-plus.html", "type": "Sữa tắm & Nước hoa", "price": "243.000₫"},
+    {"title": "Lược Chải Lông Poodle Chuyên Cho Lông Rối Dùng Trong Các Cửa Hàng Spa Thú Cưng", "url": "san-pham/luoc-chai-long-poodle-chuyen-cho-long-roi-dung-trong-cac-cua-hang.html", "type": "Phụ kiện", "price": "50.000₫"},
+    {"title": "[Tặng Dầu cá 2 100ml] Combo 2 hủ Hạt Cho Chó 2.7kg MasterCare Thức Ăn Mix Thịt Gà Trứng Gan Tôm Khô", "url": "san-pham/tang-dau-ca-2-100ml-combo-2-hu-hat-cho-cho-2-7kg-mastercare-thuc-an.html", "type": "Hạt & Dinh dưỡng", "price": "915.000₫"},
+    {"title": "Ức Gà Mix Cỏ Mèo Hỗ Trợ Tiêu Búi Lông Giảm Táo Bón Tốt Cho Dạ Dày Và Hệ Tiêu Hóa MasterCare", "url": "san-pham/uc-ga-mix-co-meo-ho-tro-tieu-bui-long-giam-tao-bon-tot-cho-da-day.html", "type": "Ve rận & Tai Mắt", "price": "100.000₫"},
+    {"title": "Nhỏ Mắt Cho Mèo Chuyên Viêm Kết Mạc Đục Thủy Tinh Thể Đỏ Chảy Nước Mắt Ghèn Mắt MasterCare", "url": "san-pham/nho-mat-cho-meo-chuyen-viem-ket-mac-duc-thuy-tinh-the-do-chay-nuoc.html", "type": "Ve rận & Tai Mắt", "price": "140.000₫"},
+    {"title": "Khăn Tắm MASTERCARE Dành Cho Chó Mèo Thấm Hút Nhanh Siêu Tiện Dụng kích thước 65x42cm (màu ngẫu nhiên)", "url": "san-pham/khan-tam-mastercare-danh-cho-cho-meo-tham-hut-nhanh-sieu-tien-dung-2.html", "type": "Phụ kiện", "price": "69.000₫"},
     {"title": "Hạt Tăng Cơ Bắp Cho Bully, Pug, Bull, Becgie - Siêu Dinh Dưỡng, Thơm Ngon, Dễ Tiêu Hóa MasterCare", "url": "san-pham/hat-tang-co-bap-cho-bully-pug-bull-becgie-sieu-dinh-duong-thom-ngon.html", "type": "Hạt & Dinh dưỡng", "price": "120.000₫"},
-    {"title": "Tinh Dầu Dưỡng Lông Cho Chó Mèo MASTERCARE For Pet Phiên Bản PLUS Giúp Bé Thơm Lâu Cả Tuần 45ML", "url": "san-pham/tinh-dau-duong-long-cho-cho-meo-mastercare-for-pet-phien-ban-plus.html", "type": "Sữa tắm & Nước hoa", "price": "244.000₫"},
-    {"title": "Khăn Tắm MASTERCARE Dành Cho Chó Mèo Thấm Hút Nhanh Siêu Tiện Dụng kích thước 65x42cm (màu ngẫu nhiên)", "url": "san-pham/khan-tam-mastercare-danh-cho-cho-meo-tham-hut-nhanh-sieu-tien-dung-2.html", "type": "Phụ kiện", "price": "70.000₫"},
-    {"title": "Nước Lau Sàn Phòng Ngừa Lây Nhiễm Giun Sán Sang Người Kháng Khuẩn Khử Mùi Hôi Chó Mèo 1L MasterCare", "url": "san-pham/nuoc-lau-san-phong-ngua-lay-nhiem-giun-san-sang-nguoi-khang-khuan.html", "type": "Ve rận & Tai Mắt", "price": "135.000₫"},
-    {"title": "Nhỏ Mắt Cho Mèo Chuyên Viêm Kết Mạc Đục Thủy Tinh Thể Đỏ Chảy Nước Mắt Ghèn Mắt MasterCare", "url": "san-pham/nho-mat-cho-meo-chuyen-viem-ket-mac-duc-thuy-tinh-the-do-chay-nuoc.html", "type": "Ve rận & Tai Mắt", "price": "139.000₫"},
-    {"title": "Nhỏ Gáy Diệt Ve Cho Chó Mèo MASTERCARE Cao Cấp Lọ 1cc Hiệu Quả Tức Thì Đánh Bay Ve Ghẻ Cho Thú Cưng", "url": "san-pham/nho-gay-diet-ve-cho-cho-meo-mastercare-cao-cap-lo-1cc-hieu-qua-tuc.html", "type": "Ve rận & Tai Mắt", "price": "139.000₫"},
+    {"title": "Cây Lăn Bụi Đa Năng Loại Bỏ Bụi Bẩn Dính Trên Quần Áo Chăn Ga Lông Thú Cưng Tiết Kiệm Mater Care", "url": "san-pham/cay-lan-bui-da-nang-loai-bo-bui-ban-dinh-tren-quan-ao-chan-ga-long.html", "type": "Ve rận & Tai Mắt", "price": "40.000₫"},
     {"title": "Thức Ăn Hạt Chứa Tinh Chất Dầu Cá Giúp Bé Dễ Ăn Giảm Rụng Lông Tốt Cho Tiêu Hóa Gói Gold Mix 500G", "url": "san-pham/thuc-an-hat-chua-tinh-chat-dau-ca-giup-be-de-an-giam-rung-long-tot.html", "type": "Hạt & Dinh dưỡng", "price": "125.000₫"},
-    {"title": "Hạt cho Chó Mix nhiều loại Thịt Sấy Giúp Bé Dễ Ăn Giảm Rụng Lông MASTERCARE Premium 500g", "url": "san-pham/hat-cho-cho-mix-nhieu-loai-thit-say-giup-be-de-an-giam-rung-long.html", "type": "Hạt & Dinh dưỡng", "price": "403.000₫"},
+    {"title": "[Tặng Dầu Cá 100ml] Hạt Mèo 2.7kg Thức Ăn Mèo Con, Trưởng Thành Mix Thịt Sấy Tôm Khô MASTERCARE", "url": "san-pham/tang-dau-ca-100ml-hat-meo-2-7kg-thuc-an-meo-con-truong-thanh-mix.html", "type": "Hạt & Dinh dưỡng", "price": "330.000₫"},
+    {"title": "Xịt Khử Mùi Nước Tiểu Chó Mèo Diệt Khuẩn Khử Mùi Chậu Cát Hôi", "url": "san-pham/xit-khu-mui-nuoc-tieu-cho-meo-diet-khuan-khu-mui-chau-cat-hoi.html", "type": "Ve rận & Tai Mắt", "price": "49.000₫"},
+    {"title": "Men Khử Mùi Cát Vệ Sinh Cho Mèo – Hạn Chế Ammonia, Giảm Hôi Hiệu Quả, An Toàn Cho Mèo", "url": "san-pham/men-khu-mui-cat-ve-sinh-cho-meo-han-che-ammonia-giam-hoi-hieu-qua.html", "type": "Ve rận & Tai Mắt", "price": "150.000₫"},
+    {"title": "Hạt cho Chó Poodle túi zip 500g MasterCare For Pet - Hạt nhỏ, giòn, dễ ăn, mix nhiều loại thịt", "url": "san-pham/hat-cho-cho-poodle-tui-zip-500g-mastercare-for-pet-hat-nho-gion-de.html", "type": "Hạt & Dinh dưỡng", "price": "114.000₫"},
+    {"title": "Snack Chó Mèo Bổ Sung Dinh Dưỡng Dùng Tốt Cho Huấn Luyện Nhai Sạch Răng MasterCare", "url": "san-pham/snack-cho-meo-bo-sung-dinh-duong-dung-tot-cho-huan-luyen-nhai-sach.html", "type": "Bánh thưởng & Sấy khô", "price": "86.000₫"},
+    {"title": "Thức Ăn Hạt Chó Có Phủ Dầu Cá Giúp Bé Dễ Ăn Giảm Rụng Lông Tốt Tiêu Hóa MASTERCARE Original 500G", "url": "san-pham/thuc-an-hat-cho-co-phu-dau-ca-giup-be-de-an-giam-rung-long-tot-tieu.html", "type": "Hạt & Dinh dưỡng", "price": "96.000₫"},
+    {"title": "Catnip Dán Tường Viên Cỏ Bạc Hà Dán Tường Cho Mèo Giúp Mèo Thư Giãn Làm Sạch Răng MasterCare", "url": "san-pham/catnip-dan-tuong-vien-co-bac-ha-dan-tuong-cho-meo-giup-meo-thu-gian.html", "type": "Ve rận & Tai Mắt", "price": "42.000₫"},
+    {"title": "Xẻng xúc cát vệ sinh cho mèo lỗ tròn", "url": "san-pham/xeng-xuc-cat-ve-sinh-cho-meo-lo-tron.html", "type": "Ve rận & Tai Mắt", "price": "30.000₫"},
     {"title": "Bánh Thưởng Bàn Chân cho Chó Mèo 5g", "url": "san-pham/banh-thuong-ban-chan-cho-cho-meo-5g.html", "type": "Bánh thưởng & Sấy khô", "price": "50.000₫"},
+    {"title": "Combo 2 Sữa Tắm Chó MASTERCARE For Pet Siêu Khử Mùi Lưu Hương Lâu Ngăn Ngừa Ve Ghẻ Nấm Cho Bé 500 ML", "url": "san-pham/combo-2-sua-tam-cho-mastercare-for-pet-sieu-khu-mui-luu-huong-lau.html", "type": "Sữa tắm & Nước hoa", "price": "199.000₫"},
+    {"title": "Nước Rửa Tay Ngăn Ngừa Giun Sán Kháng Khuẩn Khử Mùi Dưỡng Da Tay Hương Thơm nhẹ MasterCare For Pet", "url": "san-pham/nuoc-rua-tay-ngan-ngua-giun-san-khang-khuan-khu-mui-duong-da-tay.html", "type": "Ve rận & Tai Mắt", "price": "99.000₫"},
+    {"title": "Sữa Tắm Trắng Super White Trắng Sáng, Mềm Mượt, Thơm Lâu Tắm Được Cho Các Dòng Chó Mèo MASTERCARE FOR PET", "url": "san-pham/sua-tam-trang-super-white-trang-sang-mem-muot-thom-lau-tam-duoc-cho.html", "type": "Sữa tắm & Nước hoa", "price": "284.000₫"},
+    {"title": "Sữa Tắm Virgo MasterCare Loại bỏ Mùi Hôi Ngăn Chặn Ve ghẻ Nấm Thơm Lâu Không Gây Kích Ứng Với Mùi Hương Lan tỏa", "url": "san-pham/sua-tam-virgo-mastercare-loai-bo-mui-hoi-ngan-chan-ve-ghe-nam-thom.html", "type": "Sữa tắm & Nước hoa", "price": "256.000₫"},
+    {"title": "Rau Củ Sấy Khô Cho Chó Mèo MASTERCARE For Pet Cung Cấp Dinh Dưỡng Tự Nhiên Bổ Sung Chất Sơ Gói 100g", "url": "san-pham/rau-cu-say-kho-cho-cho-meo-mastercare-for-pet-cung-cap-dinh-duong.html", "type": "Bánh thưởng & Sấy khô", "price": "38.000₫"},
+    {"title": "Nhỏ Mắt Cho Chó Poodle Phốc Sóc MasterCare Chống Chảy nước Mắt, Hết Ố Lông Mắt, Giảm Viêm, Sạch Gỉ", "url": "san-pham/nho-mat-cho-cho-poodle-phoc-soc-mastercare-chong-chay-nuoc-mat-het.html", "type": "Ve rận & Tai Mắt", "price": "140.000₫"},
+    {"title": "Sữa tắm cho Chó Poodle MasterCare 50ml - Thơm lâu, khử mùi hôi chó, mượt lông, không cay mắt", "url": "san-pham/sua-tam-cho-cho-poodle-mastercare-50ml-thom-lau-khu-mui-hoi-cho.html", "type": "Sữa tắm & Nước hoa", "price": "78.000₫"},
+    {"title": "Xịt Ve Rận Cấp Tốc Cho Chó Mèo – Ngừa Ghẻ Nấm Da – An Toàn Cho Chó Mèo Từ 2 Tháng Tuổi MasterCare Premium", "url": "san-pham/xit-ve-ran-cap-toc-cho-cho-meo-ngua-ghe-nam-da-an-toan-cho-cho-meo.html", "type": "Ve rận & Tai Mắt", "price": "139.000₫"},
+    {"title": "[Tặng Dầu Cá 100ml] Hạt Tăng Cơ Bắp 2.7kg Cho Bully, Pug, Bull, Becgie Siêu Dinh Dưỡng MasterCare", "url": "san-pham/tang-dau-ca-100ml-hat-tang-co-bap-2-7kg-cho-bully-pug-bull-becgie.html", "type": "Hạt & Dinh dưỡng", "price": "381.000₫"},
+    {"title": "Cây Lăn Lông Loại Bỏ Lông Rụng Bụi Bẩn Dính Trên Quần Áo Chăn Ga Tiết Kiệm Dễ Sử Dụng MaterCare", "url": "san-pham/cay-lan-long-loai-bo-long-rung-bui-ban-dinh-tren-quan-ao-chan-ga.html", "type": "Ve rận & Tai Mắt", "price": "40.000₫"},
+    {"title": "Hạt Cho Mèo Mix Thịt Sấy Khô Dinh Dưỡng – Thức Ăn Hạt Thơm Ngon, Giàu Đạm, Mèo Mê Ăn MasterCare", "url": "san-pham/hat-cho-meo-mix-thit-say-kho-dinh-duong-thuc-an-hat-thom-ngon-giau.html", "type": "Bánh thưởng & Sấy khô", "price": "450.000₫"},
+    {"title": "Men Khử Mùi Cát Vệ Sinh Cho Mèo – Giảm Hôi Hiệu Quả, An Toàn Cho Mèo MasterCare For Pet", "url": "san-pham/men-khu-mui-cat-ve-sinh-cho-meo-giam-hoi-hieu-qua-an-toan-cho-meo.html", "type": "Ve rận & Tai Mắt", "price": "149.000₫"},
+    {"title": "Canxi ngừa còi xương, tụt canxi, dựng tai hiệu quả cho chó mèo SUPERCANXI", "url": "san-pham/canxi-ngua-coi-xuong-tut-canxi-dung-tai-hieu-qua-cho-cho-meo.html", "type": "Hạt & Dinh dưỡng", "price": "150.000₫"},
+    {"title": "Sữa tắm Chó Bully, Pug, Bull Pháp Thơm lâu, khử mùi hôi, mượt lông, không cay mắt MasterCare For Pet", "url": "san-pham/sua-tam-cho-bully-pug-bull-phap-thom-lau-khu-mui-hoi-muot-long.html", "type": "Sữa tắm & Nước hoa", "price": "79.000₫"},
+    {"title": "Nước Lau Sàn (1L) - Phòng Ngừa Lây Nhiễm - Khử mùi hôi chó mèo MASTER CARE", "url": "san-pham/nuoc-lau-san-1l-phong-ngua-lay-nhiem-khu-mui-hoi-cho-meo-master-care.html", "type": "Ve rận & Tai Mắt", "price": "120.000₫"},
+    {"title": "Sữa tắm cho chó mèo Hương LEO MasterCare – Chăm sóc lông đẹp, thơm mượt, lưu mùi thơm 7 ngày", "url": "san-pham/sua-tam-cho-cho-meo-huong-leo-mastercare-cham-soc-long-dep-thom.html", "type": "Sữa tắm & Nước hoa", "price": "284.000₫"},
+    {"title": "Khăn Tắm size nhỏ 20x30cm MASTERCARE Dành Cho Chó Mèo Thấm Hút Nhanh Siêu Tiện Dụng (màu ngẫu nhiên)", "url": "san-pham/khan-tam-size-nho-20x30cm-mastercare-danh-cho-cho-meo-tham-hut.html", "type": "Phụ kiện", "price": "119.000₫"},
+    {"title": "Sữa Tắm Mastercare For Pet cho Chó Lông trắng và Sáng màu Làm sạch lông, Trắng sáng, Lưu mùi thơm lâu", "url": "san-pham/sua-tam-mastercare-for-pet-cho-cho-long-trang-va-sang-mau-lam-sach.html", "type": "Sữa tắm & Nước hoa", "price": "280.000₫"},
+    {"title": "Xương Gặm Orgo MASTERCARE For Pet Sạch Răng Thơm Miệng Bổ Sung Canxi", "url": "san-pham/xuong-gam-orgo-mastercare-for-pet-sach-rang-thom-mieng-bo-sung-canxi.html", "type": "Bánh thưởng & Sấy khô", "price": "86.000₫"},
+    {"title": "Xịt Khử Mùi Nước Tiểu Chó Mèo Diệt Khuẩn Khử Mùi Chậu Cát Hôi Hỗ Trợ Pet Đi Vệ Sinh Đúng Chỗ An Toàn", "url": "san-pham/xit-khu-mui-nuoc-tieu-cho-meo-diet-khuan-khu-mui-chau-cat-hoi-ho.html", "type": "Ve rận & Tai Mắt", "price": "83.000₫"},
+    {"title": "Sữa Tắm Ghẻ Nấm Cho Chó Mèo Skin Rescue Master Care - Giảm Ngứa, Phục Hồi Da, Dưỡng Mượt Lông 250ml", "url": "san-pham/sua-tam-ghe-nam-cho-cho-meo-skin-rescue-master-care-giam-ngua-phuc.html", "type": "Sữa tắm & Nước hoa", "price": "255.000₫"},
+    {"title": "Sữa Tắm Thú Cưng MASTERCARE Bộ 4 Virgo Leo Super White Skin Rescue Cho Chó Mèo - Can 2L Siêu Tiết Kiệm", "url": "san-pham/sua-tam-thu-cung-mastercare-bo-4-virgo-leo-super-white-skin-rescue.html", "type": "Sữa tắm & Nước hoa", "price": "1.266.000₫"},
+    {"title": "Nước lau sàn MasterCare Kháng Khuẩn Ngăn Ngừa Giun Sán Khử Mùi Hôi Chó Mèo An Toàn Cho Cả Nhà", "url": "san-pham/nuoc-lau-san-mastercare-khang-khuan-ngan-ngua-giun-san-khu-mui-hoi.html", "type": "Ve rận & Tai Mắt", "price": "120.000₫"},
+    {"title": "Sữa tắm cho Chó Phốc Sóc thơm lâu, khử mùi hôi, mượt lông, không cay mắt MasterCare For Pet", "url": "san-pham/sua-tam-cho-cho-phoc-soc-thom-lau-khu-mui-hoi-muot-long-khong-cay.html", "type": "Sữa tắm & Nước hoa", "price": "79.000₫"},
+    {"title": "Hạt Cho Mèo MasterCare Mix Thịt Sấy Khô – Giàu Đạm, Phủ Dầu Cá, Giải Pháp Cho Mèo Kén Ăn", "url": "san-pham/hat-cho-meo-mastercare-mix-thit-say-kho-giau-dam-phu-dau-ca-giai.html", "type": "Bánh thưởng & Sấy khô", "price": "279.000₫"},
+    {"title": "CANXI NANO Chó Mèo Cao Cấp Ngăn Ngừa Còi Xương Tụt Canxi Chống Hạ Bàn Chân Dựng Tai Hiệu Quả", "url": "san-pham/canxi-nano-cho-meo-cao-cap-ngan-ngua-coi-xuong-tut-canxi-chong-ha.html", "type": "Hạt & Dinh dưỡng", "price": "142.000₫"},
+    {"title": "Snack Chó Mèo Ức Gà Sấy Sợi Bổ Sung Dinh Dưỡng Dùng Tốt Cho Huấn Luyện Nhai Sạch Răng MasterCare", "url": "san-pham/snack-cho-meo-uc-ga-say-soi-bo-sung-dinh-duong-dung-tot-cho-huan.html", "type": "Bánh thưởng & Sấy khô", "price": "86.000₫"},
+    {"title": "Sữa Tắm Cho Chó Hương Virgo MasterCare Ngăn Ngừa Ve Ghẻ Nấm Khử Mùi Hôi Và Làm Mượt Lông Giảm Rụng Lông", "url": "san-pham/sua-tam-cho-cho-huong-virgo-mastercare-ngan-ngua-ve-ghe-nam-khu-mui.html", "type": "Sữa tắm & Nước hoa", "price": "451.000₫"},
+    {"title": "Sữa tắm Chó Corgi MasterCare 50ml - Thơm lâu, khử mùi hôi, mượt lông, không cay mắt", "url": "san-pham/sua-tam-cho-corgi-mastercare-50ml-thom-lau-khu-mui-hoi-muot-long.html", "type": "Sữa tắm & Nước hoa", "price": "79.000₫"},
+    {"title": "Snack Chó Mèo Que Dental Gặm Sạch Răng Bổ Sung Canxi Dinh Dưỡng Thưởng Huấn Luyện MasterCare", "url": "san-pham/snack-cho-meo-que-dental-gam-sach-rang-bo-sung-canxi-dinh-duong.html", "type": "Bánh thưởng & Sấy khô", "price": "85.000₫"},
+    {"title": "Sữa Tắm Skin Rescue MasterCare Cho Chó Mèo Loại Bỏ Ghẻ Nấm Giảm Ngứa, Phục Hồi Da, Dưỡng Mượt Lông", "url": "san-pham/sua-tam-skin-rescue-mastercare-cho-cho-meo-loai-bo-ghe-nam-giam.html", "type": "Sữa tắm & Nước hoa", "price": "450.000₫"},
+    {"title": "Sữa Tắm Skin Rescue Giảm Ghẻ Nấm Viêm Da Ngăn Mùi Hôi Lưu Hương Thơm 7 Ngày - MasterCare For Pet", "url": "san-pham/sua-tam-skin-rescue-giam-ghe-nam-viem-da-ngan-mui-hoi-luu-huong.html", "type": "Sữa tắm & Nước hoa", "price": "399.000₫"},
+    {"title": "Sữa Tắm Leo MasterCare Loại bỏ Mùi Hôi Ngăn Chặn Ve ghẻ Nấm Thơm Lâu Không Gây Kích Ứng Với Mùi Hương Lan tỏa", "url": "san-pham/sua-tam-leo-mastercare-loai-bo-mui-hoi-ngan-chan-ve-ghe-nam-thom.html", "type": "Sữa tắm & Nước hoa", "price": "892.000₫"},
+    {"title": "Sữa Tắm Dành Cho Spa Hương Leo MasterCare 50ml Chai Nhỏ Tiện Lợi, Làm Sạch Hiệu Quả, Lưu hương Lâu", "url": "san-pham/sua-tam-danh-cho-spa-huong-leo-mastercare-50ml-chai-nho-tien-loi.html", "type": "Sữa tắm & Nước hoa", "price": "84.000₫"},
+    {"title": "Sữa Tắm Trắng Super White MasterCare 50ml - Làm Trắng Lông, Sạch Sâu, Thơm Lâu, Lưu Hương Đến 7 Ngày", "url": "san-pham/sua-tam-trang-super-white-mastercare-50ml-lam-trang-long-sach-sau.html", "type": "Sữa tắm & Nước hoa", "price": "84.000₫"},
+    {"title": "Nước lau sàn MasterCare 1L – Giải Pháp Kháng Khuẩn, Ngăn Ngừa Giun Sán, Khử Mùi Hôi Hiệu Quả", "url": "san-pham/nuoc-lau-san-mastercare-1l-giai-phap-khang-khuan-ngan-ngua-giun-san.html", "type": "Ve rận & Tai Mắt", "price": "120.000₫"},
+    {"title": "Bánh Thưởng Hình Bàn Chân Cho Chó Mèo 5g", "url": "san-pham/banh-thuong-hinh-ban-chan-cho-cho-meo-5g.html", "type": "Bánh thưởng & Sấy khô", "price": "50.000₫"},
+    {"title": "Canxi chống hạ bàn, ngừa còi xương, tụt canxi, dựng tai hiệu CANXI NANO", "url": "san-pham/canxi-chong-ha-ban-ngua-coi-xuong-tut-canxi-dung-tai-hieu-canxi-nano.html", "type": "Hạt & Dinh dưỡng", "price": "297.000₫"},
+    {"title": "Snack Chó Mèo Que Da Bò Xoắn Quấn Gà Bổ Sung Dinh Dưỡng Huấn Luyện Nhai Sạch Răng MasterCare", "url": "san-pham/snack-cho-meo-que-da-bo-xoan-quan-ga-bo-sung-dinh-duong-huan-luyen.html", "type": "Bánh thưởng & Sấy khô", "price": "85.000₫"},
+    {"title": "Sữa Tắm Ghẻ Skin Rescue MasterCare 50ml Chai Nhỏ Tiện Lợi, Ngăn Ngừa Ghẻ Nấm Ở Chó Mèo, Lưu Hương Lâu", "url": "san-pham/sua-tam-ghe-skin-rescue-mastercare-50ml-chai-nho-tien-loi-ngan-ngua.html", "type": "Sữa tắm & Nước hoa", "price": "84.000₫"},
+    {"title": "Canxi ngừa còi xương, tụt canxi, dựng tai hiệu quả cho chó mèo CANXI NANO", "url": "san-pham/canxi-ngua-coi-xuong-tut-canxi-dung-tai-hieu-qua-cho-cho-meo-canxi.html", "type": "Hạt & Dinh dưỡng", "price": "142.000₫"},
+    {"title": "Sữa tắm Chó Alaska, Husky, Samoyed thơm lâu, khử mùi hôi, mượt lông, không cay mắt MasterCare", "url": "san-pham/sua-tam-cho-alaska-husky-samoyed-thom-lau-khu-mui-hoi-muot-long.html", "type": "Sữa tắm & Nước hoa", "price": "79.000₫"},
+    {"title": "Sữa Tắm Virgo MasterCare 50ml Thơm Lâu, Lưu Hương 7 Ngày, Cho Chó Mèo Bộ Lông Sạch Sẽ và Suôn Mượt", "url": "san-pham/sua-tam-virgo-mastercare-50ml-thom-lau-luu-huong-7-ngay-cho-cho-meo.html", "type": "Sữa tắm & Nước hoa", "price": "84.000₫"},
+    {"title": "Hỗ Trợ Tăng Cơ, Tăng Sức Đề Kháng Phục Hồi Năng Lượng, Kích Thích Thèm Ăn CREATIN", "url": "san-pham/ho-tro-tang-co-tang-suc-de-khang-phuc-hoi-nang-luong-kich-thich.html", "type": "Ve rận & Tai Mắt", "price": "196.000₫"},
+    {"title": "Xương Nơ Da Bò Thưởng Huấn Luyện Cho Chó Mèo Gặm Sạch Răng MasterCare For Pet", "url": "san-pham/xuong-no-da-bo-thuong-huan-luyen-cho-cho-meo-gam-sach-rang.html", "type": "Ve rận & Tai Mắt", "price": "85.000₫"},
+    {"title": "CREATIN - Hỗ Trợ Tăng Cơ, Tăng Sức Đề Kháng Phục Hồi Năng Lượng, Kích Thích Thèm Ăn MasterCare", "url": "san-pham/creatin-ho-tro-tang-co-tang-suc-de-khang-phuc-hoi-nang-luong-kich.html", "type": "Ve rận & Tai Mắt", "price": "190.000₫"},
+    {"title": "CREATIN Hỗ Trợ Tăng Cơ, Phục Hồi Tăng Sức Đề Kháng, Kích Thích Thèm Ăn Cho Chó Mèo MasterCare", "url": "san-pham/creatin-ho-tro-tang-co-phuc-hoi-tang-suc-de-khang-kich-thich-them.html", "type": "Ve rận & Tai Mắt", "price": "168.000₫"},
+    {"title": "Xúc xích thưởng cho chó mèo Combo x10", "url": "san-pham/xuc-xich-thuong-cho-cho-meo-combo-x10.html", "type": "Ve rận & Tai Mắt", "price": "85.000₫"},
+    {"title": "Snack Chó Mèo Xương Nơ Da Bò Quấn Gà Bổ Sung Dinh Dưỡng Huấn Luyện Gặm Sạch Răng MasterCare", "url": "san-pham/snack-cho-meo-xuong-no-da-bo-quan-ga-bo-sung-dinh-duong-huan-luyen.html", "type": "Bánh thưởng & Sấy khô", "price": "85.000₫"},
+    {"title": "Pate Súp Thưởng Xương Gậm Quấn Gà Cho Chó Mèo Nhiều Dinh Dưỡng Vị ngẫu nhiên(Cá Ngừ, Gà, Cá Tuyết) 1", "url": "san-pham/pate-sup-thuong-xuong-gam-quan-ga-cho-cho-meo-nhieu-dinh-duong-vi.html", "type": "Ve rận & Tai Mắt", "price": "85.000₫"},
     // END_SHOPEE_SEARCH_ITEMS
     { title: "Túi Tiện Pet MasterCare", url: "tui-tien-pet.html", type: "Sản phẩm", price: "" },
     { title: "Bệnh Parvo ở chó kéo dài bao lâu? Có lây sang người không?", url: "posts/benh-parvo-o-cho.html", type: "Bài viết", price: "" },
@@ -177,12 +241,60 @@
   var dynamicLoaded = false;
   var allItems = STATIC_SEARCH_ITEMS.slice();
 
+  var prodCatsPromise = null;
+  function fetchProductCategoriesOnce() {
+    if (prodCatsPromise) return prodCatsPromise;
+    prodCatsPromise = fetch("/api/categories?type=product")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        if (Array.isArray(rows) && rows.length > 0) {
+          var nextMap = {};
+          rows.forEach(function (c) {
+            if (c && c.slug && c.name) nextMap[c.slug] = c.name;
+          });
+          if (Object.keys(nextMap).length > 0) PROD_CAT_LABELS = nextMap;
+          return rows;
+        }
+        return null;
+      })
+      .catch(function () { return null; });
+    return prodCatsPromise;
+  }
+
+  function syncHeaderProductDropdown(cats) {
+    if (!Array.isArray(cats) || !cats.length) return;
+    var firstItems = document.querySelectorAll("li.menu-item-cat-1");
+    firstItems.forEach(function (firstLi) {
+      var ul = firstLi.parentElement;
+      if (!ul) return;
+      var firstLink = firstLi.querySelector("a");
+      var rawHref = firstLink ? (firstLink.getAttribute("href") || "") : "shop.html?cat=";
+      var qIdx = rawHref.indexOf("?");
+      var shopBase = qIdx !== -1 ? rawHref.slice(0, qIdx) : "shop.html";
+      var oldItems = ul.querySelectorAll('li[class*="menu-item-cat-"]');
+      var insertBeforeNode = oldItems.length ? oldItems[oldItems.length - 1].nextSibling : null;
+      oldItems.forEach(function (node) { node.parentNode.removeChild(node); });
+      cats.forEach(function (c, idx) {
+        if (!c || !c.slug || !c.name) return;
+        var li = document.createElement("li");
+        li.className = "menu-item menu-item-type-post_type menu-item-object-page menu-item-cat-dyn menu-item-cat-" + (idx + 1);
+        var a = document.createElement("a");
+        a.href = shopBase + "?cat=" + encodeURIComponent(c.slug);
+        a.textContent = c.name;
+        li.appendChild(a);
+        if (insertBeforeNode) ul.insertBefore(li, insertBeforeNode);
+        else ul.appendChild(li);
+      });
+    });
+  }
+
   function loadDynamicPosts(cb) {
     if (dynamicLoaded) { if (cb) cb(); return; }
     dynamicLoaded = true;
     Promise.all([
       fetch("/api/posts").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-      fetch("/api/products").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      fetch("/api/products").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetchProductCategoriesOnce()
     ]).then(function (res) {
       var posts = res[0];
       var products = res[1];
@@ -486,33 +598,150 @@
     );
   }
 
-  if (document.getElementById("grid-sua-tam-nuoc-hoa")) {
-    fetch("/api/products")
+  // Sync header product dropdown dynamically on every page
+  fetchProductCategoriesOnce().then(function (cats) {
+    if (cats) syncHeaderProductDropdown(cats);
+  });
+
+  // Sync left news sidebar counts (.mc-sb-count) dynamically from D1
+  function syncSidebarCounts() {
+    var sbList = document.querySelector(".mc-sb-list");
+    if (!sbList) return;
+    var links = Array.prototype.slice.call(sbList.querySelectorAll("a.mc-sb-link"));
+    if (!links.length) return;
+    fetch("/api/posts/counts")
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (products) {
-        if (!Array.isArray(products) || !products.length) return;
-        var byCat = {};
-        Object.keys(PROD_CAT_LABELS).forEach(function (k) { byCat[k] = []; });
-        products.forEach(function (p) {
-          var c = byCat[p.category] ? p.category : "phu-kien";
-          byCat[c].push(p);
-        });
-        Object.keys(PROD_CAT_LABELS).forEach(function (cat) {
-          var grid = document.getElementById("grid-" + cat);
-          if (grid) {
-            grid.innerHTML = byCat[cat].map(buildProductCardHtml).join("");
+      .then(function (data) {
+        if (!data || typeof data.total !== "number") return;
+        var byCat = data.by_category || {};
+        links.forEach(function (a) {
+          var badge = a.querySelector(".mc-sb-count");
+          if (!badge) return;
+          var href = (a.getAttribute("href") || "").split("?")[0].split("#")[0];
+          if (href.indexOf("tin-tuc.html") !== -1) {
+            badge.textContent = String(data.total);
+          } else if (href.indexOf("kien-thuc-ve-thu-cung.html") !== -1) {
+            badge.textContent = String(byCat["Kiến thức về thú cưng"] || 0);
+          } else if (href.indexOf("bi-quyet-cham-soc.html") !== -1) {
+            badge.textContent = String(byCat["Bí quyết chăm sóc"] || 0);
+          } else if (href.indexOf("shop.html") !== -1 && typeof data.products === "number") {
+            badge.textContent = String(data.products);
           }
         });
+      })
+      .catch(function () {});
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncSidebarCounts);
+  } else {
+    syncSidebarCounts();
+  }
+
+  if (document.getElementById("grid-sua-tam-nuoc-hoa")) {
+    Promise.all([
+      fetch("/api/products").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetchProductCategoriesOnce()
+    ])
+      .then(function (res) {
+        var products = res[0];
+        var cats = res[1];
+        if (!Array.isArray(products) || !products.length) return;
+
+        var activeSlugs = {};
+        if (Array.isArray(cats) && cats.length) {
+          cats.forEach(function (c) {
+            if (c && c.slug) activeSlugs[c.slug] = c;
+          });
+        } else {
+          Object.keys(PROD_CAT_LABELS).forEach(function (k) {
+            activeSlugs[k] = { slug: k, name: PROD_CAT_LABELS[k], icon: "" };
+          });
+        }
+
+        // Ensure dynamic tabs & section/grid containers exist for newly created product categories
+        var firstTabBtn = document.querySelector(".home-tab-btn");
+        var tabBar = firstTabBtn ? firstTabBtn.parentElement : null;
+        var existingGrids = Array.prototype.slice.call(document.querySelectorAll('div[id^="grid-"]'));
+        var lastGrid = existingGrids.length ? existingGrids[existingGrids.length - 1] : null;
+        Object.keys(activeSlugs).forEach(function (slug) {
+          var c = activeSlugs[slug];
+          if (!tabGroups[slug]) {
+            tabGroups[slug] = ["section-" + slug, "grid-" + slug];
+          }
+          if (tabBar && !document.querySelector('.home-tab-btn[data-target="' + slug + '"]')) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "home-tab-btn";
+            btn.setAttribute("data-target", slug);
+            btn.style.cssText = "background:#fff; color:#444; border:1px solid #ddd; padding:10px 22px; border-radius:30px; font-weight:600; font-size:14px; cursor:pointer; transition:all 0.3s;";
+            btn.textContent = (c.icon ? c.icon + " " : "") + c.name + " (0)";
+            tabBar.appendChild(btn);
+          }
+          if (lastGrid && lastGrid.parentNode && !document.getElementById("grid-" + slug)) {
+            var secDiv = document.createElement("div");
+            secDiv.id = "section-" + slug;
+            secDiv.style.cssText = "margin-top:28px; margin-bottom:12px;";
+            var h2 = document.createElement("h2");
+            h2.style.cssText = "font-size:20px; font-weight:800; color:#1c3d5a; text-transform:uppercase; text-align:center;";
+            h2.textContent = c.name.toUpperCase();
+            secDiv.appendChild(h2);
+
+            var gridDiv = document.createElement("div");
+            gridDiv.id = "grid-" + slug;
+            gridDiv.className = "row row-small align-equal";
+            gridDiv.style.cssText = "margin:0 -10px;";
+
+            var nextSibling = lastGrid.nextSibling;
+            lastGrid.parentNode.insertBefore(secDiv, nextSibling);
+            lastGrid.parentNode.insertBefore(gridDiv, secDiv.nextSibling);
+            lastGrid = gridDiv;
+          }
+        });
+
+        var byCat = {};
+        Object.keys(PROD_CAT_LABELS).forEach(function (k) { byCat[k] = []; });
+        Object.keys(activeSlugs).forEach(function (k) { if (!byCat[k]) byCat[k] = []; });
+        products.forEach(function (p) {
+          var c = byCat[p.category] ? p.category : (Object.prototype.hasOwnProperty.call(activeSlugs, p.category) ? p.category : "phu-kien");
+          if (!byCat[c]) byCat[c] = [];
+          byCat[c].push(p);
+        });
+
+        Object.keys(byCat).forEach(function (cat) {
+          var grid = document.getElementById("grid-" + cat);
+          if (grid) {
+            if (byCat[cat].length) {
+              grid.innerHTML = byCat[cat].map(buildProductCardHtml).join("");
+            } else {
+              grid.innerHTML = '<div class="col large-12" style="padding:18px;text-align:center;color:#64748b;font-size:14px;">Chưa có sản phẩm nào trong nhóm này.</div>';
+            }
+          }
+        });
+
         document.querySelectorAll(".home-tab-btn").forEach(function (btn) {
           var tgt = btn.getAttribute("data-target") || "all";
           if (tgt === "all") {
             btn.textContent = "⭐ Tất cả sản phẩm (" + products.length + ")";
-          } else if (PROD_CAT_LABELS[tgt]) {
-            btn.textContent = btn.textContent.replace(/\(\d+\)$/, "(" + byCat[tgt].length + ")");
+          } else if (Array.isArray(cats) && cats.length && !activeSlugs[tgt]) {
+            btn.style.display = "none";
+          } else if (activeSlugs[tgt]) {
+            btn.style.display = "";
+            var cObj = activeSlugs[tgt];
+            var cnt = byCat[tgt] ? byCat[tgt].length : 0;
+            btn.textContent = (cObj.icon ? cObj.icon + " " : "") + cObj.name + " (" + cnt + ")";
           }
         });
+
         var activeBtn = document.querySelector(".home-tab-btn.active");
         var activeTarget = activeBtn ? (activeBtn.getAttribute("data-target") || "all") : "all";
+        try {
+          var qCat = new URLSearchParams(location.search).get("cat");
+          if (qCat && tabGroups[qCat]) {
+            activeTarget = qCat;
+            applyCategoryTab(activeTarget, true);
+            return;
+          }
+        } catch (e) {}
         applyCategoryTab(activeTarget, false);
       })
       .catch(function () {});

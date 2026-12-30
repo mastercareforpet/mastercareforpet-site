@@ -249,7 +249,9 @@ input:focus,select:focus,textarea:focus{border-color:#1c3d5a;box-shadow:0 0 0 3p
 .toolbar button{height:26px;min-width:26px;padding:0 6px;background:#fff;border:1px solid #e2e8f0;border-radius:5px;font-size:11.5px;font-weight:700;cursor:pointer;color:#1e293b;}
 .toolbar button:hover{background:#f1f5f9;}
 .toolbar button.active{background:#dbeafe;border-color:#60a5fa;color:#1e40af;}
-.editor{border:1px solid #cbd5e1;border-radius:0 0 8px 8px;min-height:360px;max-height:520px;resize:vertical;padding:14px;font-size:14px;line-height:1.6;overflow-y:auto;background:#fff;outline:none;}
+.editor{border:1px solid #cbd5e1;border-radius:0 0 8px 8px;min-height:360px;max-height:520px;resize:vertical;padding:14px;font-size:14px;font-weight:400;line-height:1.6;overflow-y:auto;background:#fff;outline:none;}
+.editor p,.editor li{font-weight:400;}
+.editor h2,.editor h3,.editor strong,.editor b{font-weight:700;}
 .editor.expanded{max-height:none;min-height:620px;}
 .editor:empty::before{content:attr(data-placeholder);color:#94a3b8;pointer-events:none;display:block;}
 .editor img{max-width:100%;height:auto;display:block;margin:8px auto;border-radius:8px;cursor:pointer;transition:outline .12s;}
@@ -1001,17 +1003,37 @@ a.del{color:#b91c1c;font-size:12.5px;cursor:pointer;font-weight:600;}
         <div><label for="prodPet">Đối tượng</label><input id="prodPet" placeholder="Dành cho Chó & Mèo"></div>
         <div><label for="prodOrigin">Tình trạng</label><input id="prodOrigin" placeholder="Chính hãng — Giao hàng toàn quốc"></div>
       </div>
-      <label>Mô tả chi tiết sản phẩm (HTML)</label>
-      <div class="toolbar">
-        <button type="button" onclick="prodFmt('bold')"><b>B</b></button>
-        <button type="button" onclick="prodFmt('italic')"><i>I</i></button>
-        <button type="button" onclick="prodFmt('formatBlock','H3')">H3</button>
-        <button type="button" onclick="prodFmt('insertUnorderedList')">&bull; Danh sách</button>
-        <button type="button" onclick="prodFmt('insertOrderedList')">1. Danh sách</button>
-        <button type="button" onclick="document.getElementById('prodDescImgFile').click()">Chèn ảnh</button>
+      <label>Mô tả chi tiết sản phẩm</label>
+      <div class="toolbar" id="prodToolbar">
+        <div class="tb-grp">
+          <button type="button" onmousedown="event.preventDefault()" onclick="prodFmt('undo')" title="Hoàn tác (Ctrl+Z)">&#8630;</button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="prodFmt('redo')" title="Làm lại (Ctrl+Y)">&#8631;</button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" id="prodBtnBold" onmousedown="event.preventDefault()" onclick="prodFmt('bold')" title="In đậm / Tắt in đậm"><b>B</b></button>
+          <button type="button" id="prodBtnItalic" onmousedown="event.preventDefault()" onclick="prodFmt('italic')" title="In nghiêng"><i>I</i></button>
+          <button type="button" id="prodBtnUnderline" onmousedown="event.preventDefault()" onclick="prodFmt('underline')" title="Gạch chân"><u>U</u></button>
+          <button type="button" id="prodBtnStrike" onmousedown="event.preventDefault()" onclick="prodFmt('strikeThrough')" title="Gạch ngang"><s>S</s></button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" id="prodBtnH2" onmousedown="event.preventDefault()" onclick="prodFmt('formatBlock','H2')" title="Tiêu đề lớn (H2)">H2</button>
+          <button type="button" id="prodBtnH3" onmousedown="event.preventDefault()" onclick="prodFmt('formatBlock','H3')" title="Tiêu đề nhỏ (H3)">H3</button>
+          <button type="button" id="prodBtnP" onmousedown="event.preventDefault()" onclick="prodFmt('formatBlock','P')" title="Đoạn văn thường (không in đậm)">P</button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" onmousedown="event.preventDefault()" onclick="prodFmt('insertUnorderedList')" title="Danh sách chấm">&bull; Danh sách</button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="prodFmt('insertOrderedList')" title="Danh sách số">1. Danh sách</button>
+          <button type="button" onmousedown="event.preventDefault()" onclick="prodClearFormat()" title="Xóa định dạng / Tắt in đậm về chữ thường">Tx</button>
+        </div>
+        <div class="tb-grp">
+          <button type="button" onmousedown="event.preventDefault()" onclick="document.getElementById('prodDescImgFile').click()" title="Chèn ảnh vào mô tả">Chèn ảnh</button>
+          <button type="button" id="prodHtmlModeBtn" onmousedown="event.preventDefault()" onclick="toggleProdHtmlSource()" title="Xem / sửa mã HTML">&lt;/&gt;</button>
+        </div>
         <input type="file" id="prodDescImgFile" accept="image/*" style="display:none" onchange="uploadProdDescImage(this)">
       </div>
-      <div class="editor" id="prodDescEditor" contenteditable="true" style="min-height:180px;"></div>
+      <div class="editor" id="prodDescEditor" contenteditable="true" data-placeholder="Nhập mô tả chi tiết sản phẩm tại đây..." style="min-height:180px;"></div>
+      <textarea class="html-src-area" id="prodDescHtmlArea" spellcheck="false" style="min-height:180px;max-height:420px;" placeholder="Mã HTML mô tả sản phẩm..."></textarea>
+      <div style="font-size:11.5px;color:#64748b;margin-top:4px;">Mẹo: Nếu chữ bị in đậm sau khi dán từ Word/Zalo, hãy bôi đen (hoặc bấm <code>Ctrl+A</code>) rồi bấm <b>P</b> hoặc <b>Tx</b> để đưa về chữ thường.</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
         <div><label for="prodSeoTitle">Tiêu đề SEO (tùy chọn)</label><input id="prodSeoTitle" placeholder="Mặc định lấy theo tên sản phẩm"></div>
         <div><label for="prodMetaDesc">Meta Description (tùy chọn)</label><input id="prodMetaDesc" placeholder="Mặc định tự tạo từ tên + giá + Zalo"></div>
@@ -2758,7 +2780,273 @@ function goToAccountApiKey(){
     if(inp) inp.focus();
   }, 60);
 }
-function prodFmt(cmd, val){ document.getElementById('prodDescEditor').focus(); document.execCommand(cmd, false, val); }
+var prodHtmlSourceMode = false;
+function prodIsHeadingTag(tag){
+  return tag === 'H1' || tag === 'H2' || tag === 'H3' || tag === 'H4' || tag === 'H5' || tag === 'H6';
+}
+function getProdActiveBlock(ed){
+  var sel = window.getSelection();
+  if(!sel || !sel.rangeCount) return null;
+  var node = sel.anchorNode;
+  if(!node || !ed.contains(node)) return null;
+  var el = node.nodeType === 1 ? node : node.parentElement;
+  while(el && el !== ed){
+    var t = el.tagName;
+    if(t === 'P' || t === 'LI' || t === 'DIV' || prodIsHeadingTag(t)){
+      if(el.classList && el.classList.contains('mc-pd-desc')) return null;
+      return el;
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
+function prodStripBoldInElement(root){
+  if(!root) return;
+  root.querySelectorAll('b, strong').forEach(function(el){
+    var parent = el.parentNode;
+    if(!parent) return;
+    while(el.firstChild) parent.insertBefore(el.firstChild, el);
+    parent.removeChild(el);
+  });
+  if(root.style && root.style.fontWeight){
+    root.style.fontWeight = '';
+    if(!root.getAttribute('style')) root.removeAttribute('style');
+  }
+  root.querySelectorAll('[style]').forEach(function(el){
+    el.style.fontWeight = '';
+    if(!el.getAttribute('style')) el.removeAttribute('style');
+  });
+}
+function prodUnwrapBoldAncestors(ed, node){
+  var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+  while(cur && cur !== ed){
+    var next = cur.parentElement;
+    if(cur.tagName === 'B' || cur.tagName === 'STRONG'){
+      while(cur.firstChild) next.insertBefore(cur.firstChild, cur);
+      next.removeChild(cur);
+    } else if(cur.style && cur.style.fontWeight){
+      cur.style.fontWeight = '';
+      if(!cur.getAttribute('style')) cur.removeAttribute('style');
+    }
+    cur = next;
+  }
+}
+function prodElementIsBold(ed, node){
+  var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+  while(cur && cur !== ed){
+    if(cur.tagName === 'B' || cur.tagName === 'STRONG') return true;
+    if(prodIsHeadingTag(cur.tagName)) return true;
+    if(cur.style && (cur.style.fontWeight === 'bold' || Number(cur.style.fontWeight) >= 600)) return true;
+    cur = cur.parentElement;
+  }
+  try {
+    var el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+    if(el && ed.contains(el)){
+      var fw = window.getComputedStyle(el).fontWeight;
+      if(fw === 'bold' || Number(fw) >= 600) return true;
+    }
+  } catch(_) {}
+  return false;
+}
+function updateProdToolbarState(){
+  var ed = document.getElementById('prodDescEditor');
+  if(!ed || prodHtmlSourceMode) return;
+  var sel = window.getSelection();
+  var inEd = sel && sel.rangeCount && ed.contains(sel.anchorNode);
+  var setAct = function(id, on){
+    var b = document.getElementById(id);
+    if(b) b.classList.toggle('active', Boolean(on));
+  };
+  if(!inEd){
+    ['prodBtnBold','prodBtnItalic','prodBtnUnderline','prodBtnStrike','prodBtnH2','prodBtnH3','prodBtnP'].forEach(function(id){ setAct(id, false); });
+    return;
+  }
+  var boldOn = false, itOn = false, ulOn = false, stOn = false;
+  try {
+    boldOn = document.queryCommandState('bold') || prodElementIsBold(ed, sel.anchorNode);
+    itOn = document.queryCommandState('italic');
+    ulOn = document.queryCommandState('underline');
+    stOn = document.queryCommandState('strikeThrough');
+  } catch(_) {}
+  var block = getProdActiveBlock(ed);
+  var tag = block ? block.tagName : 'P';
+  setAct('prodBtnBold', boldOn);
+  setAct('prodBtnItalic', itOn);
+  setAct('prodBtnUnderline', ulOn);
+  setAct('prodBtnStrike', stOn);
+  setAct('prodBtnH2', tag === 'H2');
+  setAct('prodBtnH3', tag === 'H3');
+  setAct('prodBtnP', tag === 'P');
+}
+function prodFmt(cmd, val){
+  if(prodHtmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi định dạng.', 'warn'); return; }
+  var ed = document.getElementById('prodDescEditor');
+  if(!ed) return;
+  ed.focus();
+  if(cmd === 'bold'){
+    var sel = window.getSelection();
+    var wasBold = false;
+    try { wasBold = document.queryCommandState('bold'); } catch(_) {}
+    var activeNode = sel && sel.rangeCount ? sel.anchorNode : null;
+    if(!wasBold && activeNode && ed.contains(activeNode)){
+      wasBold = prodElementIsBold(ed, activeNode);
+    }
+    if(wasBold){
+      try { document.execCommand('bold', false, null); } catch(_) {}
+      // Nếu vùng chọn vẫn bị đậm (do thẻ strong/b bọc ngoài, inline font-weight, hoặc nằm trong H2/H3)
+      var stillBold = false;
+      try { stillBold = document.queryCommandState('bold'); } catch(_) {}
+      if(stillBold || (sel && sel.rangeCount && ed.contains(sel.anchorNode) && prodElementIsBold(ed, sel.anchorNode))){
+        var block = getProdActiveBlock(ed);
+        if(block && prodIsHeadingTag(block.tagName)){
+          try { document.execCommand('formatBlock', false, 'P'); } catch(_) {}
+        }
+        if(sel && sel.rangeCount){
+          var range = sel.getRangeAt(0);
+          if(!range.collapsed){
+            var frag = range.extractContents();
+            prodStripBoldInElement(frag);
+            range.insertNode(frag);
+          } else {
+            prodUnwrapBoldAncestors(ed, sel.anchorNode);
+          }
+        }
+      }
+      updateProdToolbarState();
+      return;
+    }
+  }
+  try {
+    document.execCommand(cmd, false, val);
+  } catch(_) {}
+  updateProdToolbarState();
+}
+function prodClearFormat(){
+  if(prodHtmlSourceMode){ mcToast('Hãy thoát chế độ HTML (</>) trước khi xóa định dạng.', 'warn'); return; }
+  var ed = document.getElementById('prodDescEditor');
+  if(!ed) return;
+  ed.focus();
+  var sel = window.getSelection();
+  if(!sel || !sel.rangeCount || !ed.contains(sel.anchorNode)){
+    updateProdToolbarState();
+    return;
+  }
+  var range = sel.getRangeAt(0);
+  try { document.execCommand('removeFormat', false, null); } catch(_) {}
+  if(range.collapsed){
+    var blk = getProdActiveBlock(ed);
+    if(blk){
+      prodStripBoldInElement(blk);
+      if(prodIsHeadingTag(blk.tagName)){
+        try { document.execCommand('formatBlock', false, 'P'); } catch(_) {}
+      }
+    }
+    prodUnwrapBoldAncestors(ed, sel.anchorNode);
+  } else {
+    var allSelected = ed.textContent.trim() && range.toString().replace(/\\s+/g, '') === ed.textContent.replace(/\\s+/g, '');
+    if(allSelected){
+      ed.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function(h){
+        var p = document.createElement('p');
+        while(h.firstChild) p.appendChild(h.firstChild);
+        h.replaceWith(p);
+      });
+      prodStripBoldInElement(ed);
+      ed.querySelectorAll('i,em,u,s,strike,font').forEach(function(el){
+        var par = el.parentNode;
+        if(!par) return;
+        while(el.firstChild) par.insertBefore(el.firstChild, el);
+        par.removeChild(el);
+      });
+    } else {
+      var common = range.commonAncestorContainer;
+      var rootEl = common.nodeType === 1 ? common : common.parentElement;
+      if(rootEl && ed.contains(rootEl)){
+        rootEl.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(function(h){
+          if(range.intersectsNode(h)){
+            var p = document.createElement('p');
+            while(h.firstChild) p.appendChild(h.firstChild);
+            h.replaceWith(p);
+          }
+        });
+      }
+      var frag = range.extractContents();
+      prodStripBoldInElement(frag);
+      range.insertNode(frag);
+      prodUnwrapBoldAncestors(ed, sel.anchorNode);
+    }
+  }
+  updateProdToolbarState();
+  mcToast('Đã xóa định dạng về chữ thường.', 'success');
+}
+function toggleProdHtmlSource(){
+  var ed = document.getElementById('prodDescEditor');
+  var area = document.getElementById('prodDescHtmlArea');
+  var btn = document.getElementById('prodHtmlModeBtn');
+  if(!ed || !area) return;
+  if(!prodHtmlSourceMode){
+    area.value = ed.innerHTML;
+    ed.style.display = 'none';
+    area.style.display = 'block';
+    prodHtmlSourceMode = true;
+    if(btn) btn.classList.add('active');
+    area.focus();
+  } else {
+    ed.innerHTML = area.value;
+    area.style.display = 'none';
+    ed.style.display = 'block';
+    prodHtmlSourceMode = false;
+    if(btn) btn.classList.remove('active');
+    ed.focus();
+    updateProdToolbarState();
+  }
+}
+function setProdHtmlSourceMode(on){
+  if(prodHtmlSourceMode !== Boolean(on)) toggleProdHtmlSource();
+}
+function sanitizeProdPastedHtml(html){
+  var doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.body.querySelectorAll('script,style,meta,link,iframe,object,embed').forEach(function(n){ n.remove(); });
+  doc.body.querySelectorAll('[style]').forEach(function(el){
+    el.style.fontWeight = '';
+    el.style.fontFamily = '';
+    el.style.fontSize = '';
+    el.style.color = '';
+    el.style.background = '';
+    el.style.backgroundColor = '';
+    el.style.lineHeight = '';
+    if(!el.getAttribute('style')) el.removeAttribute('style');
+  });
+  doc.body.querySelectorAll('font,span').forEach(function(el){
+    if(!el.getAttribute('style') && !el.getAttribute('class')){
+      var par = el.parentNode;
+      if(!par) return;
+      while(el.firstChild) par.insertBefore(el.firstChild, el);
+      par.removeChild(el);
+    }
+  });
+  return doc.body.innerHTML;
+}
+(function initProdDescEditor(){
+  var ed = document.getElementById('prodDescEditor');
+  if(!ed) return;
+  ['keyup','mouseup','focus','input'].forEach(function(ev){
+    ed.addEventListener(ev, updateProdToolbarState);
+  });
+  document.addEventListener('selectionchange', function(){
+    if(document.activeElement === ed) updateProdToolbarState();
+  });
+  ed.addEventListener('paste', function(e){
+    var cd = e.clipboardData || window.clipboardData;
+    if(!cd) return;
+    var html = cd.getData('text/html');
+    if(html){
+      e.preventDefault();
+      var clean = sanitizeProdPastedHtml(html);
+      document.execCommand('insertHTML', false, clean);
+      updateProdToolbarState();
+    }
+  });
+})();
 function onProdTitleInput(){
   if(!editingProdId && !prodSlugManual){
     document.getElementById('prodSlug').value = slugifyVi(document.getElementById('prodTitle').value);
@@ -2832,7 +3120,9 @@ function newProductForm(){
   document.getElementById('prodPack').value = 'Tiêu chuẩn chính hãng';
   document.getElementById('prodPet').value = 'Dành cho Chó & Mèo';
   document.getElementById('prodOrigin').value = 'Chính hãng — Giao hàng toàn quốc';
-  document.getElementById('prodDescEditor').innerHTML = '<div class="mc-pd-desc"><h3>Thông tin chi tiết sản phẩm</h3><p>Nhập mô tả sản phẩm...</p></div>';
+  setProdHtmlSourceMode(false);
+  document.getElementById('prodDescEditor').innerHTML = '<div class="mc-pd-desc"><h3>Thông tin chi tiết sản phẩm</h3><p><br></p></div>';
+  updateProdToolbarState();
   document.getElementById('prodSeoTitle').value = '';
   document.getElementById('prodMetaDesc').value = '';
   document.getElementById('prodViewLive').style.display = 'none';
@@ -2844,6 +3134,7 @@ function newProductForm(){
 }
 function cancelProductEdit(){
   editingProdId = null;
+  setProdHtmlSourceMode(false);
   document.getElementById('prodFormCard').style.display = 'none';
 }
 async function editProduct(id){
@@ -2865,7 +3156,9 @@ async function editProduct(id){
   document.getElementById('prodPack').value = p.pack || '';
   document.getElementById('prodPet').value = p.pet || '';
   document.getElementById('prodOrigin').value = p.origin || '';
+  setProdHtmlSourceMode(false);
   document.getElementById('prodDescEditor').innerHTML = p.description_html || '';
+  updateProdToolbarState();
   document.getElementById('prodSeoTitle').value = p.seo_title || '';
   document.getElementById('prodMetaDesc').value = p.meta_description || '';
   const live = document.getElementById('prodViewLive');
@@ -2892,7 +3185,7 @@ async function saveProduct(){
     pack: document.getElementById('prodPack').value.trim(),
     pet: document.getElementById('prodPet').value.trim(),
     origin: document.getElementById('prodOrigin').value.trim(),
-    description_html: document.getElementById('prodDescEditor').innerHTML,
+    description_html: prodHtmlSourceMode ? document.getElementById('prodDescHtmlArea').value : document.getElementById('prodDescEditor').innerHTML,
     seo_title: document.getElementById('prodSeoTitle').value.trim(),
     meta_description: document.getElementById('prodMetaDesc').value.trim()
   };
@@ -4744,6 +5037,28 @@ async function handleRequest(req, env, url, path) {
     }
 
     // ---- API: Posts CRUD ----
+    if (path === "/api/posts/counts" && req.method === "GET") {
+      const catRows = await env.DB.prepare(
+        "SELECT category, COUNT(*) as cnt FROM posts WHERE status = 'published' GROUP BY category"
+      ).all();
+      const byCategory = {};
+      let total = 0;
+      for (const r of catRows.results || []) {
+        const key = String(r.category || "").trim() || "Tin tức";
+        const cnt = Number(r.cnt || 0);
+        byCategory[key] = (byCategory[key] || 0) + cnt;
+        total += cnt;
+      }
+      let productsCount = 0;
+      try {
+        const prodRow = await env.DB.prepare(
+          "SELECT COUNT(*) as cnt FROM products WHERE status = 'active'"
+        ).first();
+        productsCount = Number(prodRow?.cnt || 0);
+      } catch (_e) {}
+      return json({ total, by_category: byCategory, products: productsCount });
+    }
+
     if (path === "/api/posts" && req.method === "GET") {
       const cat = url.searchParams.get("category");
       const wantDrafts = url.searchParams.get("include_drafts") === "1";

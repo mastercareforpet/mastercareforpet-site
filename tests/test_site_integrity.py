@@ -12,7 +12,7 @@ ALL_HTMLS = ROOT_HTMLS + POST_HTMLS + PRODUCT_HTMLS
 def test_html_counts_and_shared_scripts():
     assert len(ROOT_HTMLS) == 18, f"Expected 18 root html files, got {len(ROOT_HTMLS)}"
     assert len(POST_HTMLS) == 25, f"Expected 25 posts/*.html files, got {len(POST_HTMLS)}"
-    assert len(PRODUCT_HTMLS) == 53, f"Expected 53 san-pham/*.html files, got {len(PRODUCT_HTMLS)}"
+    assert len(PRODUCT_HTMLS) == 117, f"Expected 117 san-pham/*.html files, got {len(PRODUCT_HTMLS)}"
     for f in ALL_HTMLS:
         txt = f.read_text(encoding="utf-8", errors="ignore")
         assert "site-cta.js" in txt, f"{f.name} missing site-cta.js"
@@ -99,6 +99,26 @@ def test_no_shopee_links_in_product_cards_or_pages():
         assert "btn-quick-order" in main_m.group(0), f"Missing Zalo order button in {p.name}"
 
 
+def test_shopee_product_rating_is_not_parsed_as_title_or_price():
+    import sys
+
+    sys.path.insert(0, str(ROOT / "cms"))
+    import sync_shopee_products
+
+    sync_shopee_products.resolve_local_image = lambda _url: "assets/images/products/test.jpg"
+
+    product = sync_shopee_products.parse_shopee_items(
+        [
+            {
+                "img": "https://example.invalid/product.jpg",
+                "lines": ["4", "Lược Chải Ve rận cho Chó Mèo", "9.000", "₫"],
+            }
+        ]
+    )[0]
+    assert product["title"] == "Lược Chải Ve rận cho Chó Mèo"
+    assert product["price_int"] == 9000
+
+
 def test_25_static_posts_have_unique_content():
     titles = set()
     for p in POST_HTMLS:
@@ -176,10 +196,10 @@ def test_cms_worker_has_products_crud_and_ssr():
     pp = (ROOT / "cms" / "src" / "product-page.js").read_text(encoding="utf-8")
     wr = (ROOT / "cms" / "wrangler.toml").read_text(encoding="utf-8")
     schema = (ROOT / "cms" / "schema.sql").read_text(encoding="utf-8")
-    seed_sql = (ROOT / "cms" / "migrations" / "20261201_seed_53_products.sql").read_text(encoding="utf-8")
+    seed_sql = (ROOT / "cms" / "migrations" / "20261214_sync_117_products.sql").read_text(encoding="utf-8")
     assert '"/san-pham/*"' in wr, "wrangler.toml missing /san-pham/* in run_worker_first"
     assert "CREATE TABLE IF NOT EXISTS products" in schema
-    assert seed_sql.count("INSERT OR IGNORE INTO products") == 53
+    assert seed_sql.count("INSERT INTO products") == 117
     for token in ("/api/products", "productPage(", "productsTable", "saveProduct", "toggleProductStatus"):
         assert token in idx, f"cms/src/index.js missing products token {token}"
     assert "export function productPage" in pp
@@ -194,3 +214,10 @@ def test_cms_worker_posts_d1_ssr_and_client_seo_shim():
     assert seed_sql.count("INSERT OR IGNORE INTO posts") == 25
     assert "function __name(fn){return fn;}" in analyzer, "getClientSeoScript must shim esbuild __name helper"
     assert "legacyPostMatch" in idx and "postSearchInput" in idx
+
+
+def test_sidebar_news_counts_are_dynamic():
+    idx = (ROOT / "cms" / "src" / "index.js").read_text(encoding="utf-8")
+    cta = (ROOT / "assets" / "js" / "site-cta.js").read_text(encoding="utf-8")
+    assert 'path === "/api/posts/counts"' in idx, "cms/src/index.js missing /api/posts/counts endpoint"
+    assert "syncSidebarCounts" in cta and '"/api/posts/counts"' in cta, "site-cta.js missing dynamic sidebar count sync"
